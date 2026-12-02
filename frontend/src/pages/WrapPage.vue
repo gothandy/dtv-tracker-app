@@ -32,11 +32,17 @@
         </template>
       </LayoutColumns>
 
-      <section v-if="wrap.hours > 15 && wrap.regulars.length">
-        <SectionHeader>You're a regular</SectionHeader>
+      <section v-if="wrap.hours > 15 && wrap.crews.length">
+        <SectionHeader>{{ wrap.crews.some(crew => crew.isRegular) ? "You're a regular" : 'Your crews' }}</SectionHeader>
         <ul class="flex flex-wrap gap-2">
-          <li v-for="crew in wrap.regulars" :key="crew.groupId" class="bg-dtv-green px-3 py-2 font-semibold">
-            {{ crew.groupName }} <strong>{{ formatHours(crew.hours) }}h</strong>
+          <li
+            v-for="crew in wrap.crews"
+            :key="crew.key"
+            class="px-3 py-2 font-semibold"
+            :class="crew.isRegular ? 'bg-dtv-green text-dtv-light' : 'bg-dtv-sand'"
+          >
+            {{ crew.name }} <strong>{{ formatHours(crew.hours) }}h</strong>
+            <span v-if="crew.isRegular" class="sr-only"> (regular)</span>
           </li>
         </ul>
       </section>

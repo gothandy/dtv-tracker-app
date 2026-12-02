@@ -28,20 +28,27 @@ export function buildWrapData(profile: ProfileDetailResponse, sessions: Session[
   }))
 
   const hoursByDig = new Map<string, number>()
-  const hoursByCrew = new Map<string, number>()
+  const regularCrewKeys = new Set(profile.groupHours.filter(group => group.isRegular).map(group => group.groupKey))
+  for (const session of sessions) {
+    if (session.isRegular && session.groupKey) regularCrewKeys.add(session.groupKey)
+  }
+  const crews = new Map<string, { key: string; name: string; hours: number; isRegular: boolean }>()
   for (const entry of profile.entries) {
     const day = entry.date.slice(0, 10)
     if (entry.cancelled || day < start || day > end) continue
     const month = months[Number(day.slice(5, 7)) - 1]
     if (!month) continue
     month.hours += entry.hours
-    if (entry.groupKey) {
-      hoursByCrew.set(entry.groupKey, (hoursByCrew.get(entry.groupKey) ?? 0) + entry.hours)
-    }
-    const key = sessionKey(entry.groupKey, day)
-    if (key && (entry.checkedIn || entry.hours > 0)) {
-      hoursByDig.set(key, (hoursByDig.get(key) ?? 0) + entry.hours)
-    }
+    if (!entry.groupKey || (!entry.checkedIn && entry.hours <= 0)) continue
+    const crew = crews.get(entry.groupKey)
+    crews.set(entry.groupKey, {
+      key: entry.groupKey,
+      name: entry.groupName || crew?.name || entry.groupKey,
+      hours: (crew?.hours ?? 0) + entry.hours,
+      isRegular: regularCrewKeys.has(entry.groupKey),
+    })
+    const key = sessionKey(entry.groupKey, day)!
+    hoursByDig.set(key, (hoursByDig.get(key) ?? 0) + entry.hours)
   }
 
   const digs = sessions.filter(session => {
@@ -62,10 +69,6 @@ export function buildWrapData(profile: ProfileDetailResponse, sessions: Session[
   return {
     months, digs, tags: [...tags.values()],
     hours: months.reduce((total, month) => total + month.hours, 0),
-    regulars: profile.groupHours
-      .filter(group => group.isRegular)
-      .map(group => ({ ...group, hours: hoursByCrew.get(group.groupKey) ?? 0 }))
-      .filter(group => group.hours > 0)
-      .sort((a, b) => b.hours - a.hours),
+    crews: [...crews.values()].sort((a, b) => b.hours - a.hours),
   }
 }
