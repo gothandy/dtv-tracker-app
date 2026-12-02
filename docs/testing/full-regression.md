@@ -776,3 +776,8 @@ Uses `FACEBOOK_APP_ID` from `backend/config.ts`. Test several public URLs after 
 
 - [ ] Production: About → **GitHub** shows a 7-character commit and opens that commit on GitHub
 - [ ] Preview: About → **GitHub** shows **PR #N · sha** and opens the pull request; the sha matches the commit named in the latest preview comment on the PR
+### L23. Volunteer Wrap and December footer
+
+- [ ] Open `/wrap` signed out. The standard sign-in returns you to your own Wrap.
+- [ ] With the browser clock set just before and after midnight UK time on 1 April, reload `/wrap`. The title, hours and photos switch together from the previous calendar year to the current calendar year.
+- [ ] The shared footer shows Christmas trees during December and hides them in January.

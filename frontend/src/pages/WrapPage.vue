@@ -84,9 +84,11 @@ import DefaultLayout from '../layouts/DefaultLayout.vue'
 import { sessionPath } from '../router'
 import { useSessionListStore } from '../stores/sessionList'
 import type { MediaItem } from '../types/media'
-import { buildWrapData, wrapDateLabel, WRAP_YEAR } from './wrapData'
+import { ukToday } from '../../../types/uk-date'
+import { buildWrapData, wrapDateLabel, wrapYear } from './wrapData'
 
-const WRAP_TITLE = `Your ${WRAP_YEAR} DTV Wrap`
+const today = ukToday()
+const WRAP_TITLE = `Your ${wrapYear(today)} DTV Wrap`
 const router = useRouter()
 const viewer = useViewer()
 const sessionList = useSessionListStore()
@@ -96,7 +98,7 @@ const error = ref('')
 const title = computed(() => profile.value?.name ? `${profile.value.name} — ${WRAP_TITLE}` : WRAP_TITLE)
 usePageTitle(title)
 
-const wrap = computed(() => profile.value ? buildWrapData(profile.value, sessionList.sessions) : undefined)
+const wrap = computed(() => profile.value ? buildWrapData(profile.value, sessionList.sessions, today) : undefined)
 const maxHours = computed(() => Math.max(0, ...(wrap.value?.months.map(month => month.hours) ?? [])))
 const formatHours = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 1 }).format
 const covers = computed(() => (wrap.value?.digs ?? []).flatMap(dig => {

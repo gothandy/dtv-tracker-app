@@ -2,7 +2,10 @@ import { ukToday } from '../../../types/uk-date'
 import type { ProfileDetailResponse, TagHoursItem } from '../../../types/api-responses'
 import type { Session } from '../types/session'
 
-export const WRAP_YEAR = 2026
+export function wrapYear(today: string): number {
+  const year = Number(today.slice(0, 4))
+  return today < `${year}-04-01` ? year - 1 : year
+}
 
 const monthLabel = new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone: 'UTC' })
 const dateLabel = new Intl.DateTimeFormat('en-GB', {
@@ -17,13 +20,13 @@ function sessionKey(groupKey: string | undefined, date: string) {
   return groupKey ? `${groupKey}/${date.slice(0, 10)}` : undefined
 }
 
-export function buildWrapData(profile: ProfileDetailResponse, sessions: Session[], now = new Date()) {
-  const start = `${WRAP_YEAR}-01-01`
-  const yearEnd = `${WRAP_YEAR}-12-31`
-  const today = ukToday(now)
+export function buildWrapData(profile: ProfileDetailResponse, sessions: Session[], today = ukToday()) {
+  const year = wrapYear(today)
+  const start = `${year}-01-01`
+  const yearEnd = `${year}-12-31`
   const end = today < yearEnd ? today : yearEnd
   const months = Array.from({ length: 12 }, (_, month) => ({
-    label: monthLabel.format(new Date(Date.UTC(WRAP_YEAR, month, 1))),
+    label: monthLabel.format(new Date(Date.UTC(year, month, 1))),
     hours: 0,
   }))
 
