@@ -10,7 +10,6 @@
       <LayoutColumns ratio="2-1">
         <template #header>
           <SectionHeader>Your stats</SectionHeader>
-          <p class="mb-4">{{ wrapDateLabel(wrap.start) }} to {{ wrapDateLabel(wrap.end) }}</p>
         </template>
         <template #left>
           <CardTitle>{{ formatHours(wrap.hours) }} hours volunteered</CardTitle>
@@ -33,6 +32,15 @@
         </template>
       </LayoutColumns>
 
+      <section v-if="wrap.hours > 15 && wrap.regulars.length">
+        <SectionHeader>You're a regular</SectionHeader>
+        <ul class="flex flex-wrap gap-2">
+          <li v-for="crew in wrap.regulars" :key="crew.groupId" class="bg-dtv-green px-3 py-2 font-semibold">
+            {{ crew.groupName }} <strong>{{ formatHours(crew.hours) }}h</strong>
+          </li>
+        </ul>
+      </section>
+
       <section>
         <SectionHeader>All your Digs and Photos</SectionHeader>
         <MediaCarousel v-if="covers.length" :max-height="280" title="Photos from your digs">
@@ -46,16 +54,6 @@
         </MediaCarousel>
         <p v-if="!wrap.digs.length">No attended digs in this period.</p>
         <p v-else-if="!covers.length">No photos from your digs in this period.</p>
-      </section>
-
-      <section v-if="wrap.hours > 15">
-        <SectionHeader>Your regulars</SectionHeader>
-        <p v-if="!wrap.regulars.length">No regular crews to show for this period.</p>
-        <ul v-else class="flex flex-wrap gap-2">
-          <li v-for="crew in wrap.regulars" :key="crew.groupId" class="bg-dtv-green px-3 py-2 font-semibold">
-            {{ crew.groupName }} <strong>{{ formatHours(crew.hours) }}h</strong>
-          </li>
-        </ul>
       </section>
     </div>
   </DefaultLayout>

@@ -60,7 +60,7 @@ export function buildWrapData(profile: ProfileDetailResponse, sessions: Session[
   }
 
   return {
-    start, end, months, digs, tags: [...tags.values()],
+    months, digs, tags: [...tags.values()],
     hours: months.reduce((total, month) => total + month.hours, 0),
     regulars: profile.groupHours
       .filter(group => group.isRegular)
