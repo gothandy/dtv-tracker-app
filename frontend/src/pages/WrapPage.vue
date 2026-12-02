@@ -68,7 +68,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { WRAP_PATH, WRAP_TITLE } from '../../../types/wrap'
 import type { ProfileDetailResponse } from '../../../types/api-responses'
 import AlertBanner from '../components/forms/AlertBanner.vue'
 import CardTitle from '../components/CardTitle.vue'
@@ -87,6 +86,7 @@ import { useSessionListStore } from '../stores/sessionList'
 import type { MediaItem } from '../types/media'
 import { buildWrapData, wrapDateLabel } from './wrapData'
 
+const WRAP_TITLE = 'Your 2026 DTV Wrap'
 const router = useRouter()
 const viewer = useViewer()
 const sessionList = useSessionListStore()
@@ -114,7 +114,7 @@ function openDig(groupKey: string | undefined, date: string) {
 }
 
 function signIn() {
-  void router.replace({ path: '/login', query: { returnTo: WRAP_PATH } })
+  void router.replace({ path: '/login', query: { returnTo: '/wrap' } })
 }
 
 watch(() => [viewer.ready, viewer.user] as const, async ([ready, user], _, onCleanup) => {
