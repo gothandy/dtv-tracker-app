@@ -28,11 +28,11 @@
         </template>
         <template #right>
           <CardTitle>All these trails</CardTitle>
-          <TermCloud :tags="wrap.tags" height="auto" />
+          <TermCloud :tags="profile?.wrapTrailHours ?? []" height="auto" />
         </template>
       </LayoutColumns>
 
-      <section v-if="wrap.hours > 15 && wrap.crews.length">
+      <section v-if="matchesHoursFilter(wrap.hours, '15plus') && wrap.crews.length">
         <SectionHeader>{{ wrap.crews.some(crew => crew.isRegular) ? "You're a regular" : 'Your crews' }}</SectionHeader>
         <ul class="flex flex-wrap gap-2">
           <li
@@ -84,11 +84,13 @@ import DefaultLayout from '../layouts/DefaultLayout.vue'
 import { sessionPath } from '../router'
 import { useSessionListStore } from '../stores/sessionList'
 import type { MediaItem } from '../types/media'
+import { matchesHoursFilter } from '../../../types/hours'
 import { ukToday } from '../../../types/uk-date'
 import { buildWrapData, wrapDateLabel, wrapYear } from './wrapData'
 
 const today = ukToday()
-const WRAP_TITLE = `Your ${wrapYear(today)} DTV Wrap`
+const year = wrapYear(today)
+const WRAP_TITLE = `Your ${year} DTV Wrap`
 const router = useRouter()
 const viewer = useViewer()
 const sessionList = useSessionListStore()
@@ -134,19 +136,21 @@ watch(() => [viewer.ready, viewer.user] as const, async ([ready, user], _, onCle
       error.value = 'We couldn’t find a volunteer profile for your sign-in.'
       return
     }
-    const response = await fetch(`/api/profiles/${encodeURIComponent(user.profileSlug)}`, { signal: controller.signal })
+    const response = await fetch(`/api/profiles/${encodeURIComponent(user.profileSlug)}?wrapYear=${year}`, { signal: controller.signal })
     if (response.status === 401) {
       signIn()
       return
     }
-    if (!response.ok) throw new Error('Could not load volunteer profile')
+    if (!response.ok) throw new Error(`Could not load volunteer profile (${response.status})`)
     const json: { data: ProfileDetailResponse } = await response.json()
     await sessionList.fetch()
     if (controller.signal.aborted) return
     if (sessionList.error) throw new Error(sessionList.error)
     profile.value = json.data
-  } catch {
-    if (!controller.signal.aborted) error.value = 'We couldn’t load your Wrap. Please try again.'
+  } catch (cause) {
+    if (controller.signal.aborted) return
+    console.error('[WrapPage] Could not load Wrap:', cause)
+    error.value = 'We couldn’t load your Wrap. Please try again.'
   } finally {
     if (!controller.signal.aborted) loading.value = false
   }

@@ -201,6 +201,7 @@ export interface ProfileDetailResponse {
   groupHours: ProfileGroupHours[];
   regularCount: number;
   entries: ProfileEntryResponse[];
+  wrapTrailHours?: TagHoursItem[];
   records?: RecordResponse[];
   linkedProfiles?: Array<{ id: number; slug: string; name: string }>;
   warnings?: Array<{ text: string; url?: string }>;
