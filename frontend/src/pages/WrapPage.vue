@@ -43,13 +43,7 @@
           />
         </MediaCarousel>
         <p v-if="!wrap.digs.length">No attended digs in this period.</p>
-        <ul v-else-if="digsWithoutPhotos.length" class="mt-3 space-y-2">
-          <li v-for="dig in digsWithoutPhotos" :key="dig.id">
-            <RouterLink v-if="dig.groupKey" :to="sessionPath(dig.groupKey, dig.date)" class="underline">
-              {{ wrapDateLabel(dig.date) }}, {{ dig.displayName || dig.groupName }}
-            </RouterLink>
-          </li>
-        </ul>
+        <p v-else-if="!covers.length">No photos from your digs in this period.</p>
       </section>
 
       <section v-if="wrap.hours > 15">
@@ -107,7 +101,6 @@ const covers = computed(() => (wrap.value?.digs ?? []).flatMap(dig => {
   }
   return [{ item, dig }]
 }))
-const digsWithoutPhotos = computed(() => wrap.value?.digs.filter(dig => !dig.coverUrl) ?? [])
 
 function openDig(groupKey: string | undefined, date: string) {
   if (groupKey) void router.push(sessionPath(groupKey, date))
