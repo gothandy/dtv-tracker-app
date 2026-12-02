@@ -1,7 +1,10 @@
-import { ukToday, ukYearAgo } from '../../../types/uk-date'
+import { ukToday } from '../../../types/uk-date'
 import type { ProfileDetailResponse, TagHoursItem } from '../../../types/api-responses'
 import type { Session } from '../types/session'
 
+export const WRAP_YEAR = 2026
+
+const monthLabel = new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone: 'UTC' })
 const dateLabel = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
 })
@@ -15,21 +18,26 @@ function sessionKey(groupKey: string | undefined, date: string) {
 }
 
 export function buildWrapData(profile: ProfileDetailResponse, sessions: Session[], now = new Date()) {
-  const start = ukYearAgo(now)
-  const end = ukToday(now)
-  const periods = [0, 3, 6, 9].map(offset => {
-    const [year, month, day] = start.split('-').map(Number)
-    const lastDay = new Date(Date.UTC(year, month + offset, 0)).getUTCDate()
-    const date = new Date(Date.UTC(year, month - 1 + offset, Math.min(day, lastDay)))
-    return { start: date.toISOString().slice(0, 10), hours: 0 }
-  })
+  const start = `${WRAP_YEAR}-01-01`
+  const yearEnd = `${WRAP_YEAR}-12-31`
+  const today = ukToday(now)
+  const end = today < yearEnd ? today : yearEnd
+  const months = Array.from({ length: 12 }, (_, month) => ({
+    label: monthLabel.format(new Date(Date.UTC(WRAP_YEAR, month, 1))),
+    hours: 0,
+  }))
 
   const hoursByDig = new Map<string, number>()
+  const hoursByCrew = new Map<string, number>()
   for (const entry of profile.entries) {
     const day = entry.date.slice(0, 10)
     if (entry.cancelled || day < start || day > end) continue
-    const period = periods.findLast(item => item.start <= day)
-    if (period) period.hours += entry.hours
+    const month = months[Number(day.slice(5, 7)) - 1]
+    if (!month) continue
+    month.hours += entry.hours
+    if (entry.groupKey) {
+      hoursByCrew.set(entry.groupKey, (hoursByCrew.get(entry.groupKey) ?? 0) + entry.hours)
+    }
     const key = sessionKey(entry.groupKey, day)
     if (key && (entry.checkedIn || entry.hours > 0)) {
       hoursByDig.set(key, (hoursByDig.get(key) ?? 0) + entry.hours)
@@ -52,8 +60,12 @@ export function buildWrapData(profile: ProfileDetailResponse, sessions: Session[
   }
 
   return {
-    start, end, periods, digs, tags: [...tags.values()],
-    hours: periods.reduce((total, period) => total + period.hours, 0),
-    regulars: profile.groupHours.filter(group => group.isRegular),
+    start, end, months, digs, tags: [...tags.values()],
+    hours: months.reduce((total, month) => total + month.hours, 0),
+    regulars: profile.groupHours
+      .filter(group => group.isRegular)
+      .map(group => ({ ...group, hours: hoursByCrew.get(group.groupKey) ?? 0 }))
+      .filter(group => group.hours > 0)
+      .sort((a, b) => b.hours - a.hours),
   }
 }

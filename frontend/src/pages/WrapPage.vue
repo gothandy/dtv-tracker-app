@@ -13,17 +13,19 @@
           <p class="mb-4">{{ wrapDateLabel(wrap.start) }} to {{ wrapDateLabel(wrap.end) }}</p>
         </template>
         <template #left>
-          <CardTitle>This many hours</CardTitle>
+          <CardTitle>{{ formatHours(wrap.hours) }} hours volunteered</CardTitle>
           <div class="wrap-bars">
-            <div v-for="period in wrap.periods" :key="period.start" class="wrap-bar">
-              <span>From {{ wrapDateLabel(period.start) }}</span>
+            <div v-for="month in wrap.months" :key="month.label" class="wrap-bar">
+              <span>{{ month.label }}</span>
               <span class="wrap-track" aria-hidden="true">
-                <span :style="{ width: (100 * period.hours / maxHours) + '%' }" />
+                <span
+                  :class="{ 'wrap-busiest': month.hours > 0 && month.hours === maxHours }"
+                  :style="{ width: (maxHours ? 100 * month.hours / maxHours : 0) + '%' }"
+                />
               </span>
-              <strong>{{ formatHours(period.hours) }}h</strong>
+              <strong>{{ formatHours(month.hours) }}h</strong>
             </div>
           </div>
-          <p class="mt-3 font-semibold">{{ formatHours(wrap.hours) }} hours volunteered</p>
         </template>
         <template #right>
           <CardTitle>All these trails</CardTitle>
@@ -51,7 +53,7 @@
         <p v-if="!wrap.regulars.length">No regular crews to show for this period.</p>
         <ul v-else class="flex flex-wrap gap-2">
           <li v-for="crew in wrap.regulars" :key="crew.groupId" class="bg-dtv-green px-3 py-2 font-semibold">
-            {{ crew.groupName }} <strong>{{ formatHours(crew.hoursRolling) }}h</strong>
+            {{ crew.groupName }} <strong>{{ formatHours(crew.hours) }}h</strong>
           </li>
         </ul>
       </section>
@@ -78,9 +80,9 @@ import DefaultLayout from '../layouts/DefaultLayout.vue'
 import { sessionPath } from '../router'
 import { useSessionListStore } from '../stores/sessionList'
 import type { MediaItem } from '../types/media'
-import { buildWrapData, wrapDateLabel } from './wrapData'
+import { buildWrapData, wrapDateLabel, WRAP_YEAR } from './wrapData'
 
-const WRAP_TITLE = 'Your 2026 DTV Wrap'
+const WRAP_TITLE = `Your ${WRAP_YEAR} DTV Wrap`
 const router = useRouter()
 const viewer = useViewer()
 const sessionList = useSessionListStore()
@@ -91,7 +93,7 @@ const title = computed(() => profile.value?.name ? `${profile.value.name} — ${
 usePageTitle(title)
 
 const wrap = computed(() => profile.value ? buildWrapData(profile.value, sessionList.sessions) : undefined)
-const maxHours = computed(() => Math.max(1, ...(wrap.value?.periods.map(period => period.hours) ?? [])))
+const maxHours = computed(() => Math.max(0, ...(wrap.value?.months.map(month => month.hours) ?? [])))
 const formatHours = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 1 }).format
 const covers = computed(() => (wrap.value?.digs ?? []).flatMap(dig => {
   if (!dig.coverUrl) return []
@@ -153,10 +155,10 @@ watch(() => [viewer.ready, viewer.user] as const, async ([ready, user], _, onCle
 
 .wrap-bar {
   display: grid;
-  grid-template-columns: minmax(0, 9rem) minmax(2rem, 1fr) auto;
+  grid-template-columns: 3rem minmax(2rem, 1fr) minmax(3.5rem, auto);
   align-items: center;
   gap: 0.5rem;
-  min-height: 44px;
+  min-height: 28px;
 }
 
 .wrap-track {
@@ -164,9 +166,16 @@ watch(() => [viewer.ready, viewer.user] as const, async ([ready, user], _, onCle
   background: var(--color-dtv-light);
 }
 
+.wrap-bar strong {
+  text-align: right;
+}
+
 .wrap-track span {
   display: block;
   height: 100%;
   background: var(--color-dtv-gold);
+}
+.wrap-track .wrap-busiest {
+  background: var(--color-dtv-green);
 }
 </style>
