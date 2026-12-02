@@ -2,6 +2,9 @@
   <DefaultLayout>
     <h1 class="sr-only">{{ title }}</h1>
     <PageHeader>{{ title }}</PageHeader>
+    <div v-if="wrap" class="wrap-lights" aria-hidden="true">
+      <span v-for="bulb in 16" :key="bulb" class="wrap-light"></span>
+    </div>
     <LoadingSpinner v-if="loading" />
     <div v-else-if="error" class="p-6">
       <AlertBanner type="error" :message="error" />
@@ -60,6 +63,13 @@
         </MediaCarousel>
         <p v-if="!wrap.digs.length">No attended digs in this period.</p>
         <p v-else-if="!covers.length">No photos from your digs in this period.</p>
+      </section>
+
+      <section class="wrap-christmas-card" aria-labelledby="wrap-thanks">
+        <div class="wrap-card-stars" aria-hidden="true">✧ ✦ ✧</div>
+        <h2 id="wrap-thanks">Thank you, and Merry Christmas!</h2>
+        <p>Thanks for all the time you gave to the trails this year.</p>
+        <p class="wrap-card-signature">From all of us at<br />Dean Trail Volunteers</p>
       </section>
     </div>
   </DefaultLayout>
@@ -158,6 +168,68 @@ watch(() => [viewer.ready, viewer.user] as const, async ([ready, user], _, onCle
 </script>
 
 <style scoped>
+.wrap-lights {
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-end;
+  width: min(26rem, calc(100% - 3rem));
+  height: 1rem;
+  margin: 0 1.5rem 0.75rem;
+  border-bottom: 2px solid var(--color-dtv-green-dark);
+  border-radius: 0 0 50% 50%;
+}
+
+.wrap-light {
+  position: relative;
+  flex: 0 0 0.4rem;
+  height: 0.65rem;
+  top: 0.55rem;
+  border-radius: 50%;
+  background: #e9b440;
+  box-shadow: 0 0 5px #e9b44680;
+}
+
+.wrap-light:nth-child(3n + 2) {
+  background: var(--color-dtv-green);
+  box-shadow: 0 0 5px #4faf4a66;
+}
+
+.wrap-light:nth-child(3n + 3) {
+  background: #fff2ce;
+  box-shadow: 0 0 5px #dcc384;
+}
+
+.wrap-christmas-card {
+  max-width: 34rem;
+  margin-inline: auto;
+  padding: clamp(1.25rem, 5vw, 2rem);
+  border: 1px solid #b29a59;
+  box-shadow: inset 0 0 0 5px #fffdf3, inset 0 0 0 6px #d7ca9e;
+  background: #fffdf3;
+  color: #254a35;
+  text-align: center;
+  font-family: 'Segoe Print', 'Bradley Hand', 'Apple Chancery', Z003, cursive;
+  font-size: clamp(1.2rem, 3vw, 1.6rem);
+  line-height: 1.35;
+}
+
+.wrap-christmas-card h2 {
+  margin: 0 0 0.35rem;
+  font: inherit;
+  font-size: 1.5em;
+  font-weight: 600;
+}
+
+.wrap-card-stars {
+  color: #94752f;
+  letter-spacing: 0.2em;
+}
+
+.wrap-card-signature {
+  margin-top: 0.75rem;
+  font-size: 0.9em;
+}
+
 .wrap-bars {
   background: var(--color-dtv-sand);
   padding: 1rem;
