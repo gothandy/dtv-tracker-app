@@ -7,6 +7,7 @@ import { appKeyProblemMessage } from '../../services/entra-auth-errors';
 import { resolvePersonalSession } from '../../services/personal-auth';
 import { createAuthToken, setLoginCookie } from '../../services/auth-store';
 import { safeReturnPath } from '../../services/safe-return';
+import { isWrapReturnPath, WRAP_TITLE } from '../../../types/wrap';
 import { isEmailRateLimited, recordEmailSent } from '../../services/email-rate-limiter';
 
 const router: Router = express.Router();
@@ -105,13 +106,17 @@ router.post('/verify/send', async (req: Request, res: Response) => {
     : `${loginUrl}?method=code&email=${encodeURIComponent(email)}&code=${code}`;
 
   try {
+    const isWrap = isWrapReturnPath(safeReturnTo);
+    const purpose = isWrap ? 'DTV Wrap code' : 'verification code';
+    const signIn = isWrap ? 'View your 2026 DTV Wrap' : `Sign in with ${code}`;
+    const subject = isWrap ? `${WRAP_TITLE} code` : `DTV Tracker verification code ${code}`;
     const html = `<p style="font-size:2em;font-weight:700;letter-spacing:0.1em">${code}</p>
-                  <p>Your verification code expires in 15 minutes.</p>
+                  <p>Your ${purpose} expires in 15 minutes.</p>
                   <p>Return to DTV Tracker and enter your code, or click the button below.</p>
-                  <p><a href="${callbackUrl}" style="display:inline-block;padding:12px 24px;background:#4FAF4A;color:white;border-radius:6px;text-decoration:none;font-weight:600;">Sign in with ${code}</a></p>
+                  <p><a href="${callbackUrl}" style="display:inline-block;padding:12px 24px;background:#4FAF4A;color:white;border-radius:6px;text-decoration:none;font-weight:600;">${signIn}</a></p>
                   <p style="color:#888;font-size:0.85em">If you did not request this, you can safely ignore this email.</p>`;
-    const text = `Your verification code is ${code}\n\nThis code expires in 15 minutes. Return to DTV Tracker and enter your code, or use this link:\n\n${callbackUrl}\n\nIf you did not request this, you can safely ignore this email.`;
-    await sendEmail({ to: email, subject: `DTV Tracker verification code ${code}`, html, text });
+    const text = `Your ${purpose} is ${code}\n\nThis code expires in 15 minutes. Return to DTV Tracker and enter your code, or use this link:\n\n${callbackUrl}\n\nIf you did not request this, you can safely ignore this email.`;
+    await sendEmail({ to: email, subject, html, text });
     recordEmailSent();
     res.json({ ok: true });
   } catch (err: any) {

@@ -1,6 +1,6 @@
 ﻿<template>
   <TaskLayout>
-    <h1 class="sr-only">Sign in</h1>
+    <h1 class="sr-only">{{ isWrap ? WRAP_TITLE : 'Sign in' }}</h1>
 
     <div class="login-stack">
 
@@ -13,8 +13,8 @@
       <template v-if="!sent">
 
         <FormCard
-          :title="ACCESS_LABEL_SELF_SERVICE"
-          subtitle="Sign in with email to view your volunteer profile, manage your sessions, and upload photos."
+          :title="isWrap ? WRAP_TITLE : ACCESS_LABEL_SELF_SERVICE"
+          :subtitle="isWrap ? 'Sign in with your email to view your 2026 DTV Wrap and more.' : 'Sign in with email to view your volunteer profile, manage your sessions, and upload photos.'"
         >
           <FormInput
             v-model="email"
@@ -28,7 +28,7 @@
             <AppButton
               usage="task"
               :icon="sending ? undefined : 'tick'"
-              :label="sending ? 'Sending...' : 'Send verification code'"
+              :label="sending ? 'Sending...' : isWrap ? 'Send DTV Wrap Code' : 'Send verification code'"
               :disabled="!emailValid || sending"
               :working="sending"
               @click="sendLoginEmail"
@@ -38,6 +38,7 @@
         </FormCard>
 
         <FormCard
+          v-if="!isWrap"
           :title="ACCESS_LABEL_CHECK_IN"
           subtitle="Sign in with your Microsoft account, using an address ending @dtv.org.uk"
         >
@@ -67,7 +68,7 @@
         </FormSubmitRow>
       </FormCard>
 
-      <FormCard v-else title="Enter your verification code">
+      <FormCard v-else :title="isWrap ? 'Enter your DTV Wrap code' : 'Enter your verification code'">
         <p class="sent-body">We've sent a verification code to your email. Enter it below - it expires in {{ countdown }}.</p>
         <FormInput
           v-model="verifyInput"
@@ -106,11 +107,10 @@ import FormSubmitRow from '../components/forms/FormSubmitRow.vue'
 import AppButton from '../components/AppButton.vue'
 import { ACCESS_LABEL_CHECK_IN, ACCESS_LABEL_SELF_SERVICE } from '../utils/accessLabels'
 import { safeReturnPath } from '../utils/safeReturnPath'
+import { isWrapReturnPath, WRAP_TITLE } from '../../../types/wrap'
 import { contactEmail } from '../utils/siteInfo'
 
 const contact = contactEmail()
-
-usePageTitle('Sign in')
 
 const route = useRoute()
 const email = ref('')
@@ -126,6 +126,8 @@ const verifying = ref(false)
 let countdownTimer: ReturnType<typeof setInterval> | null = null
 
 const returnTo = computed(() => safeReturnPath(route.query.returnTo))
+const isWrap = computed(() => isWrapReturnPath(returnTo.value))
+usePageTitle(() => isWrap.value ? WRAP_TITLE : 'Sign in')
 
 const emailValid = computed(() => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim()))
 

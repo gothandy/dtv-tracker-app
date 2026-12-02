@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { ensureAuth, user } from '../composables/useAuth'
 import { can, type Permission } from '../../../types/permissions'
+import { WRAP_PATH } from '../../../types/wrap'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -83,6 +84,7 @@ export const router = createRouter({
     { path: '/docs', component: DocsPage },
     { path: '/docs/:pathMatch(.*)*', component: DocsPage },
     { path: '/login', component: LoginPage },
+    { path: WRAP_PATH, component: () => import('../pages/WrapPage.vue') },
     { path: '/entries', component: EntriesPage, meta: { requiresAdmin: true } },
     { path: '/records', component: () => import('../pages/RecordsPage.vue'), meta: { permission: 'viewRecords' } },
     { path: '/admin', redirect: '/tools' },
