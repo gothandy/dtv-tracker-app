@@ -1,3 +1,4 @@
+import { aggregateTagHours } from '../services/tag-hours';
 import express, { Request, Response, Router } from 'express';
 /// <reference path="../types/express-session.d.ts" />
 import { taxonomyClient } from '../services/taxonomy-client';
@@ -133,16 +134,7 @@ router.get('/tags/hours-by-taxonomy', async (req: Request, res: Response) => {
       }
     }
 
-    // Propagate hours upward through ancestor paths
-    // "DH:Corkscrew:Top" → also adds to "DH:Corkscrew" and "DH"
-    const aggregatedHours = new Map<string, number>();
-    for (const [label, hrs] of rawTagHours) {
-      const parts = label.split(':').map(p => p.trim());
-      for (let i = 0; i < parts.length; i++) {
-        const ancestorLabel = parts.slice(0, i + 1).join(':');
-        aggregatedHours.set(ancestorLabel, (aggregatedHours.get(ancestorLabel) ?? 0) + hrs);
-      }
-    }
+    const aggregatedHours = aggregateTagHours(rawTagHours);
 
     // Build colon-path → termGuid map from the taxonomy tree (if available)
     // Walks nodes recursively, building paths like "DH", "DH:Corkscrew", "DH:Corkscrew:Top"

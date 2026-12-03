@@ -1,3 +1,4 @@
+import { aggregateTagHours } from '../services/tag-hours';
 import express, { Request, Response, Router } from 'express';
 import { sharePointClient } from '../services/sharepoint-client';
 import { runProfileStatsRefresh, computeAndSaveProfileStats } from '../services/profile-stats';
@@ -23,6 +24,7 @@ import {
   profileIdFromSlug,
   toMatchName,
   parseEmails,
+  extractMetadataTags,
 } from '../services/data-layer';
 import { renderEmail } from '../services/email-renderer';
 import { buildProfileTemplateVars } from '../services/email-vars';
@@ -37,7 +39,8 @@ import {
   ENTRY_CANCELLED,
   ENTRY_LABELS,
   ENTRY_EVENTBRITE_ATTENDEE_ID,
-  PROFILE_STATS
+  PROFILE_STATS,
+  SESSION_METADATA
 } from '../services/field-names';
 import type { ProfileListResponse, ProfileResponse, ProfileDetailResponse, ProfileEntryResponse, ProfileGroupHours } from '../../types/api-responses';
 import { trackerAccessForProfileUser } from '../services/tracker-access';
@@ -704,6 +707,34 @@ router.get('/profiles/:slug', async (req: Request, res: Response) => {
     const badges = buildBadgeLookups(profileRecords);
     const records = profileRecords.map(r => toRecordResponse(r, today));
 
+    // Wrap opts in to a calendar-year trail summary using the entries already loaded above.
+    const wrapYear = req.query.wrapYear;
+    let wrapTrailHours: ProfileDetailResponse['wrapTrailHours'];
+    if (typeof wrapYear === 'string' && /^\d{4}$/.test(wrapYear)) {
+      const hoursBySession = new Map<number, number>();
+      for (const entry of profileEntries) {
+        if (entry[ENTRY_CANCELLED]) continue;
+        const hours = parseHours(entry.Hours);
+        if (!entry.Checked && hours <= 0) continue;
+        const sessionId = safeParseLookupId(entry[SESSION_LOOKUP]);
+        if (sessionId === undefined) continue;
+        const day = sessionMap.get(sessionId)?.Date?.slice(0, 10);
+        if (!day || !day.startsWith(`${wrapYear}-`) || day > today) continue;
+        hoursBySession.set(sessionId, (hoursBySession.get(sessionId) ?? 0) + hours);
+      }
+      const rawTagHours = new Map<string, number>();
+      for (const [sessionId, hours] of hoursBySession) {
+        const labels = new Set(extractMetadataTags(sessionMap.get(sessionId)?.[SESSION_METADATA])
+          .map(tag => tag.label.trim()).filter(Boolean));
+        for (const label of labels) {
+          rawTagHours.set(label, (rawTagHours.get(label) ?? 0) + hours);
+        }
+      }
+      wrapTrailHours = Array.from(aggregateTagHours(rawTagHours), ([label, hours]) => ({
+        label, hours: Math.round(hours * 10) / 10, depth: label.split(':').length - 1
+      }));
+    }
+
     const isSelfService = req.session.user?.role === 'selfservice';
     const trustedMicrosoft = req.session.user?.role === 'admin' || req.session.user?.role === 'checkin';
 
@@ -726,6 +757,7 @@ router.get('/profiles/:slug', async (req: Request, res: Response) => {
       groupHours,
       regularCount: regularsByCrewId.size,
       entries: entryResponses,
+      ...(wrapTrailHours && { wrapTrailHours }),
       records: records.length > 0 ? records : undefined,
       // linkedProfiles and warnings expose other volunteers' data — hidden from self-service
       linkedProfiles: isSelfService ? undefined : (currentEmails.length > 0
