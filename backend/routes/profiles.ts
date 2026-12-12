@@ -1,4 +1,5 @@
 import express, { Request, Response, Router } from 'express';
+import { validateEditFields } from '../middleware/validate-edit-fields';
 import { sharePointClient } from '../services/sharepoint-client';
 import { runProfileStatsRefresh, computeAndSaveProfileStats } from '../services/profile-stats';
 import { groupsRepository } from '../services/repositories/groups-repository';
@@ -747,7 +748,7 @@ router.get('/profiles/:slug', async (req: Request, res: Response) => {
   }
 });
 
-router.patch('/profiles/:slug', async (req: Request, res: Response) => {
+router.patch('/profiles/:slug', validateEditFields('name', 'emails', 'matchName', 'user', 'isGroup'), async (req: Request, res: Response) => {
   try {
     const slug = String(req.params.slug).toLowerCase();
     const { name, emails, matchName, user, isGroup } = req.body;

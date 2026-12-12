@@ -1,4 +1,5 @@
 import express, { Request, Response, Router } from 'express';
+import { validateEditFields } from '../middleware/validate-edit-fields';
 import { groupsRepository } from '../services/repositories/groups-repository';
 import { sessionsRepository } from '../services/repositories/sessions-repository';
 import { entriesRepository } from '../services/repositories/entries-repository';
@@ -528,7 +529,7 @@ router.get('/entries/:id', async (req: Request, res: Response) => {
   }
 });
 
-router.patch('/entries/:id', async (req: Request, res: Response) => {
+router.patch('/entries/:id', validateEditFields('checkedIn', 'count', 'hours', 'notes', 'accompanyingAdultId', 'cancelled', 'labels', 'eventbriteAttendeeId'), async (req: Request, res: Response) => {
   try {
     const entryId = parseInt(String(req.params.id), 10);
     if (isNaN(entryId)) {
