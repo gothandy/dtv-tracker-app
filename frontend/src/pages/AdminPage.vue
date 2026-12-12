@@ -46,6 +46,11 @@
               </div>
             </template>
           </div>
+          <div v-if="configScheduleWarnings.length" class="ap-list">
+            <div v-for="warning in configScheduleWarnings" :key="warning.sessionId" class="ap-result ap-error">
+              <strong>{{ warning.title }}</strong> · {{ warning.message }}
+            </div>
+          </div>
         </div>
 
         <!-- Exports -->
@@ -142,6 +147,7 @@ const unmatchedLoading  = ref(false)
 const unmatchedItems    = ref<{ date: string; name: string; eventId: string }[] | null>(null)
 const configLoading     = ref(false)
 const configItems       = ref<any[] | null>(null)
+const configScheduleWarnings = ref<{ sessionId: number; title: string; message: string }[]>([])
 
 async function syncSessions() {
   sessionsLoading.value = true
@@ -200,11 +206,13 @@ async function loadUnmatched() {
 async function checkConfig() {
   configLoading.value = true
   configItems.value = null
+  configScheduleWarnings.value = []
   try {
     const res = await fetch('/api/eventbrite/event-config-check')
     const data = await res.json()
     if (!res.ok || !data.success) throw new Error(data.error || 'Check failed')
     configItems.value = data.data
+    configScheduleWarnings.value = data.scheduleWarnings ?? []
   } catch (e: any) {
     console.error('Config check failed:', e)
     configItems.value = []

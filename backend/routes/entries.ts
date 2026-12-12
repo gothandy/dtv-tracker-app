@@ -19,11 +19,10 @@ import {
   parseHours,
   profileSlug,
   parseEmails,
-  calculateSessionStats,
-  sessionScheduleFields,
-  formatSessionTimeRangeProse
+  calculateSessionStats
 } from '../services/data-layer';
 import { syncAttendeesForSession } from '../services/eventbrite-sync';
+import { eventbriteScheduleWarning } from '../services/eventbrite-checks';
 import {
   GROUP_LOOKUP, GROUP_DISPLAY,
   SESSION_LOOKUP,
@@ -956,20 +955,8 @@ router.post('/sessions/:group/:date/refresh', async (req: Request, res: Response
         eventbriteWarnings.push('Eventbrite ticket and question settings could not be checked.');
       }
 
-      const start = schedule?.start?.local;
-      const end = schedule?.end?.local;
-      const eventLength = (Date.parse(`${end}Z`) - Date.parse(`${start}Z`)) / 3_600_000;
-      if (start && end && eventLength > 0) {
-        const date = dateParam;
-        const { time, length } = sessionScheduleFields(spSession);
-        const startDay = start.slice(0, 10);
-        const startTime = start.slice(11, 16);
-        if (startDay !== date || startTime !== time || Math.round(eventLength * 60) !== Math.round(length * 60)) {
-          eventbriteWarnings.push(`Schedule differs. Tracker: ${date}, ${formatSessionTimeRangeProse(time, length)}. Eventbrite: ${startDay} ${startTime} to ${end.replace('T', ' ').slice(0, 16)}.`);
-        }
-      } else {
-        eventbriteWarnings.push('The Eventbrite schedule could not be checked.');
-      }
+      const scheduleWarning = eventbriteScheduleWarning(spSession, schedule?.start?.local, schedule?.end?.local);
+      if (scheduleWarning) eventbriteWarnings.push(scheduleWarning);
       console.log(`[Refresh] Session ${spSession.ID} (${spSession.EventbriteEventID}): ${attendees.length} attendees, ${cancelledAttendees.length} cancelled`);
 
       // Re-fetch so syncAttendeesForSession sees regulars added in Step 1

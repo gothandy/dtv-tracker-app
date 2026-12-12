@@ -9,6 +9,7 @@ import { validateArray, validateSession, validateEntry, validateProfile, validat
 import { GROUP_LOOKUP, SESSION_LOOKUP } from '../services/field-names';
 import { getAttendees, getOrgEvents, getEventConfigCheck, getCancelledAttendees, EventbriteConfigCheck } from '../services/eventbrite-client';
 import { syncAttendeesForSession } from '../services/eventbrite-sync';
+import { eventbriteScheduleWarning } from '../services/eventbrite-checks';
 import { runSessionStatsRefresh } from '../services/session-stats';
 import { runProfileStatsRefresh } from '../services/profile-stats';
 import { runBackupExport } from '../services/backup-export';
@@ -339,7 +340,15 @@ router.get('/eventbrite/event-config-check', async (req: Request, res: Response)
       }
     }
 
-    res.json({ success: true, data: results });
+    const eventsById = new Map(orgEvents.map(event => [event.id, event]));
+    const scheduleWarnings = sessions.flatMap(session => {
+      const event = session.EventbriteEventID && eventsById.get(session.EventbriteEventID);
+      if (!event) return [];
+      const message = eventbriteScheduleWarning(session, event.localStart, event.localEnd);
+      return message ? [{ sessionId: session.ID, title: session.Title || event.name || event.id, message }] : [];
+    });
+
+    res.json({ success: true, data: results, scheduleWarnings });
   } catch (error: any) {
     console.error('Error checking event config:', error);
     res.status(500).json({ success: false, error: error.message || 'Failed to check event config' });
