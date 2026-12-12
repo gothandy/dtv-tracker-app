@@ -162,6 +162,8 @@ export interface EventbriteEvent {
   startDate: string;
   /** Local (UK) time */
   endDate?: string;
+  localStart?: string;
+  localEnd?: string;
   /** Eventbrite's short summary (the line under the title) */
   summary?: string;
   description?: string;
@@ -195,6 +197,8 @@ export async function getOrgEvents(): Promise<EventbriteEvent[]> {
         name: e.name?.text || '',
         startDate: e.start?.local || e.start?.utc || '',
         endDate: e.end?.local || e.end?.utc || undefined,
+        localStart: e.start?.local,
+        localEnd: e.end?.local,
         summary: e.summary || undefined,
         description: e.description?.text || undefined
       });
