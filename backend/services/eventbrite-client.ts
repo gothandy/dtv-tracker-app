@@ -259,6 +259,10 @@ export interface EventbriteConfigCheck {
   consentQuestionsPerAttendee: boolean;
 }
 
+export async function getEventSchedule(eventId: string) {
+  return fetchEventbrite<{ start?: { local?: string }; end?: { local?: string } }>(`/events/${eventId}/`);
+}
+
 export async function getEventConfigCheck(eventId: string, eventName: string): Promise<EventbriteConfigCheck> {
   const [ticketData, questionData] = await Promise.all([
     fetchEventbrite<{ ticket_classes: Array<{ name: string }> }>(`/events/${eventId}/ticket_classes/`),
