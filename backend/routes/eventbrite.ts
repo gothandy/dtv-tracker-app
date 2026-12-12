@@ -310,12 +310,15 @@ router.get('/eventbrite/unmatched-events', async (req: Request, res: Response) =
 
 router.get('/eventbrite/event-config-check', async (req: Request, res: Response) => {
   try {
-    const [orgEvents, rawGroups] = await Promise.all([
+    const [orgEvents, rawGroups, rawSessions] = await Promise.all([
       getOrgEvents(),
-      groupsRepository.getAll()
+      groupsRepository.getAll(),
+      sessionsRepository.getAll()
     ]);
 
     const groups = validateArray(rawGroups, validateGroup, 'Group');
+    const sessions = validateArray(rawSessions, validateSession, 'Session');
+    const linkedEventIds = new Set(sessions.map(session => session.EventbriteEventID));
 
     // Build seriesId → group map
     const seriesMap = new Map(
@@ -326,12 +329,14 @@ router.get('/eventbrite/event-config-check', async (req: Request, res: Response)
     const seriesChecked = new Set<string>();
     const results: EventbriteConfigCheck[] = [];
     for (const event of orgEvents) {
-      if (!event.seriesId || !seriesMap.has(event.seriesId)) continue;
-      if (seriesChecked.has(event.seriesId)) continue;
-      seriesChecked.add(event.seriesId);
-      const group = seriesMap.get(event.seriesId)!;
-      const label = group.Name || group.Title;
-      results.push(await getEventConfigCheck(event.id, label));
+      if (event.seriesId && seriesMap.has(event.seriesId)) {
+        if (seriesChecked.has(event.seriesId)) continue;
+        seriesChecked.add(event.seriesId);
+        const group = seriesMap.get(event.seriesId)!;
+        results.push(await getEventConfigCheck(event.id, group.Name || group.Title));
+      } else if (linkedEventIds.has(event.id)) {
+        results.push(await getEventConfigCheck(event.id, event.name || event.id));
+      }
     }
 
     res.json({ success: true, data: results });
