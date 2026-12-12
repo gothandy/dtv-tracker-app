@@ -206,6 +206,11 @@
       <DebugData label="Session" :item="store.session!" />
       <DebugData v-if="profile.user" label="Profile" :item="profile.user" />
     </template>
+    <ModalLayout v-if="refreshWarnings.length" title="Session refresh" @close="refreshWarnings = []">
+      <ul class="list-disc pl-5">
+        <li v-for="warning in refreshWarnings" :key="warning">{{ warning }}</li>
+      </ul>
+    </ModalLayout>
   </DefaultLayout>
 </template>
 
@@ -221,6 +226,7 @@ import DefaultLayout from '../layouts/DefaultLayout.vue'
 import TaskLayout from '../layouts/TaskLayout.vue'
 import FormCard from '../components/forms/FormCard.vue'
 import AppButton from '../components/AppButton.vue'
+import ModalLayout from '../components/ModalLayout.vue'
 import FormSubmitRow from '../components/forms/FormSubmitRow.vue'
 import LayoutColumns from '../components/LayoutColumns.vue'
 import DebugData from '../components/DebugData.vue'
@@ -412,6 +418,7 @@ const eventbriteUrl = computed<string | null>(() => {
 const profiles = ref<PickerProfile[]>([])
 const workingId = ref<number | null>(null)
 const refreshWorking = ref(false)
+const refreshWarnings = ref<string[]>([])
 const bookWorking = ref(false)
 const bookError = ref<string | undefined>()
 const cancelWorking = ref(false)
@@ -537,19 +544,29 @@ function load() {
 async function onRefreshRequest() {
   if (refreshWorking.value) return
   refreshWorking.value = true
+  refreshWarnings.value = []
   const groupKey = route.params.groupKey as string
   const date = store.session!.date
+  const sessionPathAtRefresh = route.path
   try {
     const res = await fetch(`/api/sessions/${encodeURIComponent(groupKey)}/${encodeURIComponent(date)}/refresh`, {
       method: 'POST',
     })
-    if (!res.ok) console.error('[SessionDetailPage] refresh failed', res.status)
+    const result = await res.json()
+    if (route.path === sessionPathAtRefresh) {
+      refreshWarnings.value = res.ok && result.success
+        ? result.data?.eventbriteWarnings ?? []
+        : [result.error || 'The session entries could not be refreshed.']
+    }
   } catch (e) {
     console.error('[SessionDetailPage] refresh error', e)
+    if (route.path === sessionPathAtRefresh) {
+      refreshWarnings.value = ['The session entries could not be refreshed.']
+    }
   } finally {
     refreshWorking.value = false
   }
-  store.fetch(groupKey, date)
+  if (route.path === sessionPathAtRefresh) store.fetch(groupKey, date)
 }
 
 async function onEntryUpdate(entry: EntryItem, checkedIn: boolean, hours: number) {

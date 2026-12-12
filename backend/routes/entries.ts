@@ -19,7 +19,9 @@ import {
   parseHours,
   profileSlug,
   parseEmails,
-  calculateSessionStats
+  calculateSessionStats,
+  sessionScheduleFields,
+  formatSessionTimeRangeProse
 } from '../services/data-layer';
 import { syncAttendeesForSession } from '../services/eventbrite-sync';
 import {
@@ -32,7 +34,7 @@ import {
   ENTRY_EVENTBRITE_ATTENDEE_ID,
   ACCOMPANYING_ADULT_LOOKUP
 } from '../services/field-names';
-import { getAttendees, getCancelledAttendees } from '../services/eventbrite-client';
+import { getAttendees, getCancelledAttendees, getEventConfigCheck, getEventSchedule } from '../services/eventbrite-client';
 import { sendEmail } from '../services/graph-mail';
 import { assertSafeRecipient, UnsafeRecipientError } from '../services/email-safe-list';
 import { appKeyProblemMessage } from '../services/entra-auth-errors';
@@ -898,6 +900,7 @@ router.post('/sessions/:group/:date/refresh', async (req: Request, res: Response
     let addedFromEventbrite = 0;
     let newProfiles = 0;
     let updatedRecords = 0;
+    const eventbriteWarnings: string[] = [];
 
     const isFutureSession = (spSession.Date || '').slice(0, 10) >= ukToday();
 
@@ -937,10 +940,36 @@ router.post('/sessions/:group/:date/refresh', async (req: Request, res: Response
 
     // Step 2: Sync Eventbrite attendees (if session has an Eventbrite ID)
     if (spSession.EventbriteEventID) {
-      const [attendees, cancelledAttendees] = await Promise.all([
-        getAttendees(spSession.EventbriteEventID),
-        getCancelledAttendees(spSession.EventbriteEventID),
+      const eventId = spSession.EventbriteEventID;
+      const [attendees, cancelledAttendees, config, schedule] = await Promise.all([
+        getAttendees(eventId),
+        getCancelledAttendees(eventId),
+        getEventConfigCheck(eventId, spSession.Title || eventId).catch(() => null),
+        getEventSchedule(eventId).catch(() => null),
       ]);
+      if (config) {
+        if (!config.hasChildTicket) eventbriteWarnings.push('No child ticket was found.');
+        if (!config.hasPrivacyConsentQuestion) eventbriteWarnings.push('The Personal Data Consent question is missing.');
+        if (!config.hasPhotoConsentQuestion) eventbriteWarnings.push('The Photo and Video Consent question is missing.');
+        if (!config.consentQuestionsPerAttendee) eventbriteWarnings.push('No per-attendee consent question was detected.');
+      } else {
+        eventbriteWarnings.push('Eventbrite ticket and question settings could not be checked.');
+      }
+
+      const start = schedule?.start?.local;
+      const end = schedule?.end?.local;
+      const eventLength = (Date.parse(`${end}Z`) - Date.parse(`${start}Z`)) / 3_600_000;
+      if (start && end && eventLength > 0) {
+        const date = dateParam;
+        const { time, length } = sessionScheduleFields(spSession);
+        const startDay = start.slice(0, 10);
+        const startTime = start.slice(11, 16);
+        if (startDay !== date || startTime !== time || Math.round(eventLength * 60) !== Math.round(length * 60)) {
+          eventbriteWarnings.push(`Schedule differs. Tracker: ${date}, ${formatSessionTimeRangeProse(time, length)}. Eventbrite: ${startDay} ${startTime} to ${end.replace('T', ' ').slice(0, 16)}.`);
+        }
+      } else {
+        eventbriteWarnings.push('The Eventbrite schedule could not be checked.');
+      }
       console.log(`[Refresh] Session ${spSession.ID} (${spSession.EventbriteEventID}): ${attendees.length} attendees, ${cancelledAttendees.length} cancelled`);
 
       // Re-fetch so syncAttendeesForSession sees regulars added in Step 1
@@ -978,7 +1007,7 @@ router.post('/sessions/:group/:date/refresh', async (req: Request, res: Response
     console.log(`[Refresh] Done: ${addedRegulars} regulars added, ${addedFromEventbrite} eventbrite, ${newProfiles} new profiles, ${updatedRecords} records`);
     res.json({
       success: true,
-      data: { addedRegulars, addedFromEventbrite, newProfiles, updatedRecords }
+      data: { addedRegulars, addedFromEventbrite, newProfiles, updatedRecords, eventbriteWarnings }
     });
   } catch (error: any) {
     console.error('Error refreshing session:', error);
