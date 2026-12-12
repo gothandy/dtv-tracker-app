@@ -5,6 +5,7 @@
  */
 
 import express, { Request, Response, Router } from 'express';
+import { validateEditFields } from '../middleware/validate-edit-fields';
 import { recordsRepository } from '../services/repositories/records-repository';
 import { profilesRepository } from '../services/repositories/profiles-repository';
 import { sessionsRepository } from '../services/repositories/sessions-repository';
@@ -102,7 +103,7 @@ router.post('/profiles/:id/records', requirePermission('editRecords'), async (re
   }
 });
 
-router.patch('/records/:id', requirePermission('editRecords'), async (req: Request, res: Response) => {
+router.patch('/records/:id', requirePermission('editRecords'), validateEditFields('state', 'date', 'notes'), async (req: Request, res: Response) => {
   try {
     const recordId = parseInt(String(req.params.id), 10);
     if (isNaN(recordId)) {

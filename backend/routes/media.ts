@@ -1,4 +1,5 @@
 import express, { Request, Response, Router } from 'express';
+import { validateEditFields } from '../middleware/validate-edit-fields';
 import { Readable } from 'stream';
 /// <reference path="../types/express-session.d.ts" />
 import { sharePointClient } from '../services/sharepoint-client';
@@ -141,7 +142,7 @@ router.get('/media/:itemId/stream', async (req: Request, res: Response) => {
 });
 
 // Update metadata (title, isPublic) on a Media library item. Admin/Check-in only.
-router.patch('/media/:itemId', requireAdmin, async (req: Request, res: Response) => {
+router.patch('/media/:itemId', requireAdmin, validateEditFields('title', 'isPublic'), async (req: Request, res: Response) => {
   const { title, isPublic } = req.body;
   const fields: Record<string, any> = {};
   if (typeof title === 'string') fields.Title = title;
