@@ -1,0 +1,22 @@
+{
+  "name": "DofE",
+  "start": {
+    "required": true
+  },
+  "end": {
+    "required": true
+  },
+  "subtype": {
+    "label": "Level",
+    "required": true,
+    "choices": [
+      "Bronze",
+      "Silver",
+      "Gold"
+    ]
+  },
+  "notes": {
+    "label": "eDofE ID"
+  },
+  "periodDefault": "september-year"
+}

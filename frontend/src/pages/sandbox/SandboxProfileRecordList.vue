@@ -15,11 +15,21 @@
           :show-consent-link="true"
           :allow-edit="true"
           :states="mockStates"
-          ref="adminRef"
-          @add-record="onAddRecord"
-          @save-record="onSaveRecord"
-          @delete-record="onDeleteRecord"
-        />
+        >
+          <template #forms="{ adding, editing: item, close }">
+            <SandboxRecordForm
+              v-if="adding || item"
+              :record="item ?? undefined"
+              :records="mockRecords"
+              :states="mockStates"
+              :is-current="!!item && isCurrentRecord(mockRecords, item)"
+              @close="close"
+              @add="onAddRecord($event); close()"
+              @save="onSaveRecord(item!.id, $event); close()"
+              @delete="onDeleteRecord(item!.id); close()"
+            />
+          </template>
+        </ProfileRecordList>
       </div>
 
       <h2>Records list</h2>
@@ -36,7 +46,8 @@
           @update:selected="selected = $event"
           @edit-record="editing = $event"
         />
-        <RecordEditModal
+        <SandboxRecordForm
+          :records="mockRecords"
           v-if="editing"
           :record="editing"
           :title="editing.profileName"
@@ -88,7 +99,7 @@
           :profile-id="1"
           profile-slug="alice-bowen-1"
           :show-consent-link="true"
-          :allow-edit="true"
+          :allow-edit="false"
           :states="mockStates"
         />
       </div>
@@ -109,7 +120,7 @@ import { ref, watch } from 'vue'
 import RecordListFilter from '../../components/records/RecordListFilter.vue'
 import RecordListResults from '../../components/records/RecordListResults.vue'
 import RecordListActions from '../../components/records/RecordListActions.vue'
-import RecordEditModal from '../modals/RecordEditModal.vue'
+import SandboxRecordForm from './SandboxRecordForm.vue'
 import type { RecordListItemResponse } from '../../../../types/api-responses'
 import { isCurrentRecord } from '../../utils/currentRecord'
 import { pruneSelectionToVisible } from '../../utils/listSelection'
@@ -117,8 +128,7 @@ import { usePageTitle } from '../../composables/usePageTitle'
 import DefaultLayout from '../../layouts/DefaultLayout.vue'
 import SandboxBackLink from './SandboxBackLink.vue'
 import ProfileRecordList from '../../components/profiles/ProfileRecordList.vue'
-import type { AddRecordPayload } from '../modals/RecordAddModal.vue'
-import type { SaveRecordPayload } from '../modals/RecordEditModal.vue'
+import type { RecordFormValues } from '../../../../types/record-form'
 import { sampleStates as mockStates } from '../../../../types/sample-record-states'
 import { recordDisplay } from '../../../../types/record-state'
 import { ukToday } from '../../../../types/uk-date'
@@ -126,46 +136,47 @@ import { ukToday } from '../../../../types/uk-date'
 usePageTitle('Sandbox')
 
 const events = ref<string[]>([])
-const adminRef = ref<InstanceType<typeof ProfileRecordList> | null>(null)
 
 function log(msg: string) {
   events.value.unshift(msg)
 }
 
-function onAddRecord(payload: AddRecordPayload) {
+function onAddRecord(payload: RecordFormValues) {
   log(`addRecord → ${JSON.stringify(payload)}`)
   const state = mockStates.find(s => s.type === payload.type && s.name === payload.state)!
   mockRecords.value.push({
     id: nextId++, profileId: 1, profileName: 'Alice Bowen', type: payload.type, date: payload.date,
-    stateId: state.id, stateName: state.name, ...recordDisplay(state, undefined, ukToday()),
+    start: payload.start, end: payload.end, subtype: payload.subtype, notes: payload.notes,
+    stateId: state.id, stateName: state.name, ...recordDisplay(state, payload.end, ukToday()),
   })
-  adminRef.value?.onAddSuccess()
 }
 
-function onSaveRecord(id: number, payload: SaveRecordPayload) {
+function onSaveRecord(id: number, payload: RecordFormValues) {
   log(`saveRecord id=${id} → ${JSON.stringify(payload)}`)
   const record = mockRecords.value.find(r => r.id === id)!
   const state = mockStates.find(s => s.type === record.type && s.name === payload.state)!
   Object.assign(record, {
+    start: payload.start, end: payload.end, subtype: payload.subtype,
     date: payload.date, notes: payload.notes, stateId: state.id, stateName: state.name,
-    ...recordDisplay(state, record.end, ukToday()),
+    ...recordDisplay(state, payload.end, ukToday()),
   })
   editing.value = null
-  adminRef.value?.onSaveSuccess()
 }
 
 function onDeleteRecord(id: number) {
   log(`deleteRecord id=${id}`)
   mockRecords.value = mockRecords.value.filter(r => r.id !== id)
   editing.value = null
-  adminRef.value?.onDeleteSuccess()
 }
 
 const mockRecords = ref<RecordListItemResponse[]>([
   { type: 'Privacy Consent', stateName: 'Accept', date: '2025-09-01' },
   { type: 'Photo Consent', stateName: 'Decline', date: '2025-09-01' },
   { type: 'Charity Membership', stateName: 'Accept', date: '2024-04-01' },
-  { type: 'Discount Card', stateName: 'Invite', date: '2026-01-15' },
+  { type: 'Discount Card', stateName: 'Invite', date: '2026-01-15', start: '2026-04-01', end: '2027-03-31' },
+  { type: 'Parking Permit', stateName: 'Valid', date: '2026-01-10', end: '2026-12-31', notes: 'AB12 CDE' },
+  { type: 'Bike Park Wales', stateName: 'Accept', date: '2026-11-02', notes: 'Example pass 42' },
+  { type: 'First Aid Certificate', stateName: 'Valid', date: '2022-05-10', end: '2025-05-10', subtype: 'Outdoor First Aid' },
   { type: 'First Aid Certificate', stateName: 'Valid', date: '2024-08-22', start: '2024-08-22', end: '2027-08-22', subtype: 'First Aid at Work' },
   { type: 'DofE', stateName: 'Approve', date: '2026-09-01', start: '2026-09-01', end: '2027-08-31', subtype: 'Bronze', notes: 'Example ID' },
 ].map((r, i) => {

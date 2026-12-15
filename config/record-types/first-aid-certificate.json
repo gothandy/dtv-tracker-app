@@ -1,0 +1,13 @@
+{
+  "name": "First Aid Certificate",
+  "start": {
+    "label": "Issued"
+  },
+  "end": {
+    "label": "Expires",
+    "required": true
+  },
+  "subtype": {
+    "label": "Certificate"
+  }
+}

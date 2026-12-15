@@ -1,0 +1,10 @@
+{
+  "name": "Parking Permit",
+  "start": {},
+  "end": {
+    "required": true
+  },
+  "notes": {
+    "label": "Vehicle Registration"
+  }
+}
