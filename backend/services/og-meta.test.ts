@@ -35,9 +35,9 @@ describe('og-meta', () => {
     });
 
     it("adds the slot on a slot's site", () => {
-      vi.stubEnv('TRACKER_SHAREPOINT_SITE_URL', 'https://dtvolunteers.sharepoint.com/sites/tracker-preview/');
-      expect(siteName()).toBe('DTV Tracker (Preview)');
-      expect(pageTitle('Home')).toBe('Home | DTV Tracker (Preview)');
+      vi.stubEnv('TRACKER_SHAREPOINT_SITE_URL', 'https://dtvolunteers.sharepoint.com/sites/tracker-preview2/');
+      expect(siteName()).toBe('DTV Tracker (Preview2)');
+      expect(pageTitle('Home')).toBe('Home | DTV Tracker (Preview2)');
     });
   });
 
