@@ -19,12 +19,12 @@ describe('statesRepository', () => {
     vi.mocked(sharePointClient.cache.get).mockReturnValue(undefined)
     const config = { display: { stateDate: { label: 'Removed', style: 'Warn' } } }
     vi.mocked(sharePointClient.getListItems).mockResolvedValue([
-      { ID: 3, Name: 'Remove', RecordType: 'Charity Membership', Previous: 'Accept', Config: JSON.stringify(config) },
+      { ID: 3, Name: 'Remove', RecordType: 'Charity Membership', Config: JSON.stringify(config) },
     ])
     expect(await statesRepository.getStates()).toEqual([
-      { id: 3, type: 'Charity Membership', name: 'Remove', previous: 'Accept', config },
+      { id: 3, type: 'Charity Membership', name: 'Remove', config },
     ])
-    expect(vi.mocked(sharePointClient.getListItems).mock.calls[0][1]).toBe('ID,Name,RecordType,Previous,Config')
+    expect(vi.mocked(sharePointClient.getListItems).mock.calls[0][1]).toBe('ID,Name,RecordType,Config')
     expect(vi.mocked(sharePointClient.cache.set).mock.calls[0][0]).toBe('states')
   })
 })

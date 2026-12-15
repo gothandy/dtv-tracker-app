@@ -25,13 +25,13 @@ import { PROFILE_LOOKUP, SESSION_LOOKUP } from '../services/field-names';
 import { statesRepository } from '../services/repositories/states-repository';
 import { computeAndSaveProfileStats } from '../services/profile-stats';
 import { can } from '../../types/permissions';
-import { currentRecords, findState, recordSubtypeSources, recordProfileId, recordStateName, recordType, toRecordResponse } from '../services/records';
-import { createRecord, recordDetails, requireState, setRecordState } from '../services/record-writer';
+import { currentRecords, findState, recordSubtypeSources, recordProfileId, recordType, toRecordResponse } from '../services/records';
+import { createRecord, recordDetails, setRecordState } from '../services/record-writer';
 import { requirePermission } from '../middleware/require-permission';
 import { ukToday } from '../../types/uk-date';
 import type { ApiResponse } from '../../types/sharepoint';
 import type { RecordListItemResponse, RecordListResponse, RecordResponse } from '../../types/api-responses';
-import { canChooseState, type RecordState } from '../../types/record-state';
+import type { RecordState } from '../../types/record-state';
 
 const router: Router = express.Router();
 
@@ -97,8 +97,8 @@ router.post('/profiles/:id/records', requirePermission('editRecords'), validateE
       return;
     }
     const target = findState(await statesRepository.getStates(), type, state);
-    if (!target || !canChooseState(target)) {
-      res.status(400).json({ success: false, error: 'Choose a valid initial State for this Record Type.' });
+    if (!target) {
+      res.status(400).json({ success: false, error: 'Choose a valid State for this Record Type.' });
       return;
     }
     const created = await createRecord({ profileId, type, state, details, date });
@@ -139,8 +139,8 @@ router.patch('/records/:id', requirePermission('editRecords'), validateEditField
     let patchState: RecordState | undefined;
     if (typeof state === 'string') {
       patchState = findState(await statesRepository.getStates(), recordType(recordForPatch), state);
-      if (!patchState || !canChooseState(patchState, recordStateName(recordForPatch))) {
-        res.status(400).json({ success: false, error: 'State requires a different previous State' });
+      if (!patchState) {
+        res.status(400).json({ success: false, error: 'Choose a valid State for this Record Type.' });
         return;
       }
       fields.StateLookupId = patchState.id;
@@ -204,8 +204,8 @@ router.post('/records/bulk', requirePermission('bulkEditRecords'), async (req: R
       return;
     }
 
-    if (!canChooseState(await requireState(type, state))) {
-      res.status(400).json({ success: false, error: 'State requires a previous State' });
+    if (!findState(await statesRepository.getStates(), type, state)) {
+      res.status(400).json({ success: false, error: 'Choose a valid State for this Record Type.' });
       return;
     }
     const allRecords = await recordsRepository.getAll();
