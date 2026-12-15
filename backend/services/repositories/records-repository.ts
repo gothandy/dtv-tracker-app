@@ -13,14 +13,16 @@ import { RECORD_NOTES, RECORD_STATE_LOOKUP } from '../field-names';
 import { statesRepository } from './states-repository';
 import { safeParseLookupId } from '../data-layer';
 
+export type RecordFields = Pick<SharePointRecord, 'StateLookupId' | 'Date' | 'Start' | 'End' | 'Subtype' | 'Notes'>;
+
 class RecordsRepository {
   private get listGuid(): string { return sharePoint.lists.records; }
 
   private get selectFields(): string {
-    return `ID,Title,Profile,ProfileLookupId,${RECORD_STATE_LOOKUP},Date,${RECORD_NOTES},Created,Modified`;
+    return `ID,Title,Profile,ProfileLookupId,${RECORD_STATE_LOOKUP},Date,Start,End,Subtype,${RECORD_NOTES},Created,Modified`;
   }
 
-  private readonly dateOnlyFields = ['Date'];
+  private readonly dateOnlyFields = ['Date', 'Start', 'End'];
 
   /** Every Record, with its State attached (States are cached separately, so an edit there shows soon). */
   async getAll(): Promise<SharePointRecord[]> {
@@ -57,13 +59,13 @@ class RecordsRepository {
     return recordsForProfile(all, profileId);
   }
 
-  async create(fields: { ProfileLookupId: number; StateLookupId: number; Date: string }): Promise<number> {
+  async create(fields: RecordFields & { ProfileLookupId: number; StateLookupId: number; Date: string }): Promise<number> {
     const id = await sharePointClient.createListItem(this.listGuid, fields, this.dateOnlyFields);
     sharePointClient.clearCacheKey('records');
     return id;
   }
 
-  async update(itemId: number, fields: { StateLookupId?: number; Date?: string; Notes?: string }): Promise<void> {
+  async update(itemId: number, fields: RecordFields): Promise<void> {
     await sharePointClient.updateListItem(this.listGuid, itemId, fields, this.dateOnlyFields);
     sharePointClient.clearCacheKey('records');
   }

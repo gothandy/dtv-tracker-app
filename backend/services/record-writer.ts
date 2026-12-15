@@ -6,7 +6,7 @@
 
 import { SharePointRecord } from '../../types/sharepoint';
 import type { RecordState } from '../../types/record-state';
-import { recordsRepository } from './repositories/records-repository';
+import { recordsRepository, type RecordFields } from './repositories/records-repository';
 import { statesRepository } from './repositories/states-repository';
 import { currentRecord, findState, recordStateName } from './records';
 
@@ -17,6 +17,7 @@ export interface RecordValues {
   state: string;
   /** YYYY-MM-DD from a form, or a full timestamp when the tracker picks it. */
   date: string;
+  details?: Pick<RecordFields, 'Start' | 'End' | 'Subtype' | 'Notes'>;
 }
 
 /** The State for this Type and Name, or an error saying which is missing from the States list. */
@@ -29,7 +30,7 @@ export async function requireState(type: string, name: string): Promise<RecordSt
 /** Creates a Record and returns it as it would be read back. */
 export async function createRecord(values: RecordValues): Promise<SharePointRecord> {
   const state = await requireState(values.type, values.state);
-  const fields = { ProfileLookupId: values.profileId, StateLookupId: state.id, Date: values.date };
+  const fields = { ...values.details, ProfileLookupId: values.profileId, StateLookupId: state.id, Date: values.date };
   const id = await recordsRepository.create(fields);
   return { ID: id, ...fields, State: state } as SharePointRecord;
 }

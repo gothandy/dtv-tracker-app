@@ -4,7 +4,7 @@
     :class="record.style ? [`rch-chip--${record.style}`, 'rch-chip--styled'] : ''"
     :disabled="disabled"
   >
-    {{ record.type }} · {{ record.label }}<template v-if="record.date"> · {{ formatDate(record.date) }}</template>
+    {{ record.type }} · {{ record.label }}<template v-if="record.displayDate ?? record.date"> · {{ formatDate(record.displayDate ?? record.date) }}</template>
   </button>
 </template>
 
@@ -16,11 +16,12 @@ import type { RecordStateStyle } from '../../../../types/record-state'
  * style (#322 §3). Click to edit unless disabled. Refined on /sandbox/record-chip.
  */
 defineProps<{
-  record: { type: string; label: string; style?: RecordStateStyle; date?: string }
+  record: { type: string; label: string; style?: RecordStateStyle; date?: string; displayDate?: string }
   disabled?: boolean
 }>()
 
-function formatDate(iso: string) {
+function formatDate(iso?: string) {
+  if (!iso) return ''
   return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 </script>

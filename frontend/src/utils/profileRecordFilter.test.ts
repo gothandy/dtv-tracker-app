@@ -5,8 +5,8 @@ import { profileRecordFilterOptions } from './profileRecordFilter'
 const profile = (id: number, records: { type: string; state: string }[]) => ({ id, records }) as unknown as ProfileResponse
 
 const profiles = [
-  profile(1, [{ type: 'Photo Consent', state: 'Declined' }, { type: 'Discount Card', state: 'Accepted' }]),
-  profile(2, [{ type: 'Photo Consent', state: 'Accepted' }]),
+  profile(1, [{ type: 'Photo Consent', state: 'Decline' }, { type: 'Discount Card', state: 'Accept' }]),
+  profile(2, [{ type: 'Photo Consent', state: 'Accept' }]),
   profile(3, []),
 ]
 
@@ -14,7 +14,7 @@ describe('profileRecordFilterOptions', () => {
   it('offers only the Types and Statuses the shown Profiles have', () => {
     expect(profileRecordFilterOptions(profiles, '', '')).toEqual({
       types: ['Photo Consent', 'Discount Card'],
-      states: ['Accepted', 'Declined'],
+      states: ['Accept', 'Decline'],
       noRecord: true,
     })
   })
@@ -22,13 +22,13 @@ describe('profileRecordFilterOptions', () => {
   it('with a Type, offers that Type’s Statuses, and No record when someone lacks it', () => {
     expect(profileRecordFilterOptions(profiles, 'Discount Card', '')).toEqual({
       types: ['Photo Consent', 'Discount Card'],
-      states: ['Accepted'],
+      states: ['Accept'],
       noRecord: true,
     })
   })
 
   it('with a Status, offers only Types that have it', () => {
-    expect(profileRecordFilterOptions(profiles, '', 'Declined').types).toEqual(['Photo Consent'])
+    expect(profileRecordFilterOptions(profiles, '', 'Decline').types).toEqual(['Photo Consent'])
   })
 
   it('leaves out No record when everyone shown has the Type', () => {

@@ -27,13 +27,13 @@ export type RecordTypeName = typeof RECORD_TYPE_NAMES[number];
  */
 export const RULE_STATES = {
   /** Charity Membership: a member. */
-  member: { type: 'Charity Membership', name: 'Accepted' },
+  member: { type: 'Charity Membership', name: 'Accept' },
   /** Photo Consent: given (otherwise No Photo). */
-  photoConsent: { type: 'Photo Consent', name: 'Accepted' },
+  photoConsent: { type: 'Photo Consent', name: 'Accept' },
   /** Privacy Consent: given (otherwise No Consent before a booking). */
-  privacyConsent: { type: 'Privacy Consent', name: 'Accepted' },
-  /** First Aid Certificate: held, until its Date (the expiry). */
-  firstAider: { type: 'First Aid Certificate', name: 'Expires' },
+  privacyConsent: { type: 'Privacy Consent', name: 'Accept' },
+  /** First Aid Certificate: held, until its End (the expiry). */
+  firstAider: { type: 'First Aid Certificate', name: 'Valid' },
   /** DofE: taking part. */
-  dofe: { type: 'DofE', name: 'Active' },
+  dofe: { type: 'DofE', name: 'Approve' },
 } as const satisfies Record<string, { type: RecordTypeName; name: string }>;

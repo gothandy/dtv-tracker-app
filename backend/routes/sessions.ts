@@ -1,3 +1,7 @@
+import { groupByProfile } from '../services/profile-stats';
+import { recordsRepository } from '../services/repositories/records-repository';
+import { recordFlags, hasValidCard } from '../services/record-rules';
+import { recordProfileId } from '../services/records';
 import express, { Request, Response, Router } from 'express';
 import { validateEditFields } from '../middleware/validate-edit-fields';
 /// <reference path="../types/express-session.d.ts" />
@@ -542,10 +546,12 @@ router.get('/sessions/:group/:date', async (req: Request, res: Response) => {
     const isSelfService = role === 'selfservice';
     const hasCheckInTier = role === 'admin' || role === 'checkin';
 
-    const [rawEntries, rawProfiles] = await Promise.all([
+    const [rawEntries, rawProfiles, records] = await Promise.all([
       isSelfService ? Promise.resolve([]) : entriesRepository.getBySessionIds([spSession.ID]),
       isSelfService ? Promise.resolve([]) : profilesRepository.getAll(),
+      isSelfService ? Promise.resolve([]) : recordsRepository.getAll(),
     ]);
+    const recordsByProfile = groupByProfile(records, recordProfileId);
 
     const sessionEntries = validateArray(rawEntries, validateEntry, 'Entry');
     const profiles = validateArray(rawProfiles, validateProfile, 'Profile');
@@ -555,6 +561,9 @@ router.get('/sessions/:group/:date', async (req: Request, res: Response) => {
     const entryResponses: EntryResponse[] = sessionEntries.map(e => {
       const volunteerId = safeParseLookupId(e[PROFILE_LOOKUP]);
       const profile = volunteerId !== undefined ? profileMap.get(volunteerId) : undefined;
+      const volunteerRecords = volunteerId === undefined ? [] : recordsByProfile.get(volunteerId) ?? [];
+      const day = spSession.Date.slice(0, 10);
+      const flags = recordFlags(volunteerRecords, day);
       const pStats = JSON.parse(profile?.[PROFILE_STATS] || '{}');
       const isNew = volunteerId !== undefined && Array.isArray(pStats.sessionIds) && pStats.sessionIds[0] === spSession.ID;
       return {
@@ -563,8 +572,8 @@ router.get('/sessions/:group/:date', async (req: Request, res: Response) => {
         volunteerName: e[PROFILE_DISPLAY],
         volunteerSlug: volunteerId !== undefined ? profileSlug(e[PROFILE_DISPLAY], volunteerId) : undefined,
         isGroup: profile?.IsGroup || false,
-        isMember: pStats.isMember === true,
-        cardStatus: pStats.cardStatus ?? undefined,
+        isMember: flags.isMember,
+        cardStatus: hasValidCard(volunteerRecords, day) ? 'Valid' : undefined,
         profileWarning: pStats.warnings?.length ? true : undefined,
         count: e.Count || 1,
         hours: parseHours(e.Hours),
@@ -576,9 +585,9 @@ router.get('/sessions/:group/:date', async (req: Request, res: Response) => {
         ...(hasCheckInTier ? { trackerAccess: trackerAccessForProfileUser(profile?.User) } : {}),
         labels: e.Labels,
         isNew: isNew || undefined,
-        noPhoto: pStats.noPhoto === true || undefined,
-        isFirstAiderAvailable: pStats.isFirstAider === true || undefined,
-        isDofE: pStats.isDofE === true || undefined,
+        noPhoto: flags.noPhoto || undefined,
+        isFirstAiderAvailable: flags.isFirstAider || undefined,
+        isDofE: flags.isDofE || undefined,
         eventbriteAttendeeId: e[ENTRY_EVENTBRITE_ATTENDEE_ID] || undefined
       };
     });

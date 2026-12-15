@@ -202,7 +202,7 @@ export async function upsertConsentRecords(
     if (!ans.answer) continue; // skip attendees who registered before the form was added
     const type = CONSENT_MAP[ans.question] ?? null;
     if (!type) continue;
-    const state = ans.answer === 'accepted' ? 'Accepted' : 'Declined';
+    const state = ans.answer === 'accepted' ? 'Accept' : 'Decline';
     const date = attendee.created || new Date().toISOString();
     // A changed answer is a new Record; the same answer leaves the Record alone (date comparison is
     // unreliable: SharePoint's date-only field strips the time from attendee.created).

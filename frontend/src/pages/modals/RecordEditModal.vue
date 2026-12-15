@@ -35,19 +35,20 @@
   <ConfirmModal
     v-if="confirmingState"
     title="Change State?"
-    :body="`Updating the Record to ${form.state} will archive this Record and create a new one.`"
-    confirm-label="Add New"
-    confirm-icon="add"
+    :body="`Update this Record to ${form.state}?`"
+    confirm-label="Save"
+    confirm-icon="save"
     @close="confirmingState = false"
-    @confirm="emit('changeState', form.state)"
+    @confirm="submit"
   />
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
+import { ukToday } from '../../../../types/uk-date'
 import ConfirmModal from './ConfirmModal.vue'
 import type { RecordResponse } from '../../../../types/api-responses'
-import { dateLabel, statesOfType, type RecordState } from '../../../../types/record-state'
+import { canChooseState, dateLabel, statesOfType, type RecordState } from '../../../../types/record-state'
 import ModalLayout from '../../components/ModalLayout.vue'
 import AppButton from '../../components/AppButton.vue'
 import FormLayout from '../../components/FormLayout.vue'
@@ -73,7 +74,7 @@ const props = defineProps<{
   profileClick?: () => void
   /** Shows View Archive at the top: the Records page for this Profile and Type (viewRecords). */
   archiveClick?: () => void
-  /** The Profile's current Record of its Type: changing its State adds a new Record (#322 §1). */
+  /** The Profile's current Record of its Type: confirm a change to its State. */
   isCurrent?: boolean
 }>()
 
@@ -81,8 +82,6 @@ const emit = defineEmits<{
   close: []
   save: [payload: SaveRecordPayload]
   delete: []
-  /** The current Record's State was changed and confirmed: add a new Record with this State. */
-  changeState: [state: string]
 }>()
 
 const form = reactive({
@@ -91,23 +90,30 @@ const form = reactive({
   notes: props.record.notes ?? '',
 })
 
-/** The Date field's label from the chosen State (Before, else After, else Date). */
 const dateTitle = computed(() => dateLabel(statesOfType(props.states, props.record.type).find(s => s.name === form.state)))
 
 /** The Record's Type's States (by ID); its current State stays offered even if it's no longer listed. */
 const stateNames = computed(() => {
-  const names = statesOfType(props.states, props.record.type).map(st => st.name)
+  const names = statesOfType(props.states, props.record.type).filter(s => canChooseState(s, props.record.stateName)).map(st => st.name)
   return props.record.stateName && !names.includes(props.record.stateName) ? [props.record.stateName, ...names] : names
 })
 
 const confirmingState = ref(false)
 
+watch(() => form.state, state => {
+  if (props.isCurrent) form.date = state === props.record.stateName ? props.record.date.slice(0, 10) : ukToday()
+})
+
 function save() {
-  // A new State on the current Record is a new Record; an older Record is corrected in place
   if (props.isCurrent && form.state !== props.record.stateName) {
     confirmingState.value = true
     return
   }
+  submit()
+}
+
+function submit() {
+  confirmingState.value = false
   emit('save', {
     state: form.state,
     date: form.date,

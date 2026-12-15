@@ -1,3 +1,4 @@
+import { sampleStates } from '../../types/sample-record-states'
 import { describe, it, expect } from 'vitest'
 import { buildProfileStats, buildSessionLookups, findLinkedProfileIds, findPossibleDuplicates } from './profile-stats'
 
@@ -10,7 +11,7 @@ const sessions = buildSessionLookups([
 const entry = (sessionId: number, hours: number, extra: Record<string, unknown> = {}) =>
   ({ ID: sessionId * 100, SessionLookupId: sessionId, ProfileLookupId: 10, Hours: hours, ...extra }) as any
 const record = (type: string, status: string, date?: string) =>
-  ({ ID: Math.random(), ProfileLookupId: 10, Type: type, Status: status, State: { id: 0, type, name: status }, Date: date }) as any
+  ({ ID: Math.random(), ProfileLookupId: 10, State: sampleStates.find(s => s.type === type && s.name === status), End: date, Date: date }) as any
 
 function build(overrides: Partial<Parameters<typeof buildProfileStats>[0]> = {}) {
   return buildProfileStats({
@@ -38,15 +39,15 @@ describe('buildProfileStats', () => {
 
   it('works out the badges from Records', () => {
     const stats = build({ records: [
-      record('Charity Membership', 'Accepted'),
-      record('Discount Card', 'Invited'),
-      record('First Aid Certificate', 'Expires', '2027-01-01'),
-      record('Photo Consent', 'Accepted'),
+      record('Charity Membership', 'Accept'),
+      record('Discount Card', 'Invite'),
+      record('First Aid Certificate', 'Valid', '2027-01-01'),
+      record('Photo Consent', 'Accept'),
     ] })
-    expect(stats).toMatchObject({ isMember: true, cardStatus: 'Invited', isFirstAider: true, noPhoto: false })
+    expect(stats).toMatchObject({ isMember: true, cardStatus: 'Invite', isFirstAider: true, noPhoto: false })
     // Up to and including the expiry (#322 §1); the day after, not
-    expect(build({ records: [record('First Aid Certificate', 'Expires', '2026-11-03')] }).isFirstAider).toBe(true)
-    expect(build({ records: [record('First Aid Certificate', 'Expires', '2026-11-02')] }).isFirstAider).toBe(false)
+    expect(build({ records: [record('First Aid Certificate', 'Valid', '2026-11-03')] }).isFirstAider).toBe(true)
+    expect(build({ records: [record('First Aid Certificate', 'Valid', '2026-11-02')] }).isFirstAider).toBe(false)
     expect(build().noPhoto).toBe(true)
   })
 
@@ -57,7 +58,7 @@ describe('buildProfileStats', () => {
       entries: [entry(3, 0, { Notes: '#child' })],
     })
     expect(stats.warnings.map(w => w.text)).toEqual(['Possible Duplicate', 'Match Name Error', 'Child No Adult', 'No Consent'])
-    expect(build({ entries: [entry(3, 0)], records: [record('Privacy Consent', 'Accepted')] }).warnings).toEqual([])
+    expect(build({ entries: [entry(3, 0)], records: [record('Privacy Consent', 'Accept')] }).warnings).toEqual([])
   })
 
   it('keeps the stored key order, which the nightly refresh compares', () => {

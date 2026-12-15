@@ -6,7 +6,7 @@
 
 import express, { Request, Response, Router } from 'express';
 import { validateEditFields } from '../middleware/validate-edit-fields';
-import { recordsRepository } from '../services/repositories/records-repository';
+import { recordsRepository, type RecordFields } from '../services/repositories/records-repository';
 import { profilesRepository } from '../services/repositories/profiles-repository';
 import { sessionsRepository } from '../services/repositories/sessions-repository';
 import { entriesRepository } from '../services/repositories/entries-repository';
@@ -30,10 +30,27 @@ import { requirePermission } from '../middleware/require-permission';
 import { ukToday } from '../../types/uk-date';
 import type { ApiResponse } from '../../types/sharepoint';
 import type { RecordListItemResponse, RecordListResponse, RecordResponse } from '../../types/api-responses';
-import type { RecordState } from '../../types/record-state';
+import { canChooseState, type RecordState } from '../../types/record-state';
 
-/** Records Notes is a single line of text, which SharePoint limits to 255 characters. */
-const RECORD_NOTES_MAX_LENGTH = 255;
+/** Accept only editable details. Omitted fields retain their stored value on PATCH. */
+function recordDetails(body: Request['body'], existing: RecordFields = {}): RecordFields | string {
+  const fields: RecordFields = {};
+  for (const key of ['Notes', 'Subtype', 'Start', 'End'] as const) {
+    const raw = body[key.toLowerCase()];
+    if (raw === undefined) continue;
+    if (typeof raw !== 'string') return key + ' must be text';
+    const value = raw.trim();
+    if (key === 'Start' || key === 'End') {
+      if (value && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(Date.parse(value)) ||
+        new Date(value).toISOString().slice(0, 10) !== value)) return 'Invalid ' + key;
+    } else if (value.length > 255) return key + ' must be 255 characters or fewer';
+    fields[key] = value;
+  }
+  const start = fields.Start ?? existing.Start;
+  const end = fields.End ?? existing.End;
+  if (start && end && start > end) return 'Start must be on or before End';
+  return fields;
+}
 
 const router: Router = express.Router();
 
@@ -90,7 +107,12 @@ router.post('/profiles/:id/records', requirePermission('editRecords'), async (re
       return;
     }
 
-    const created = await createRecord({ profileId, type, state, date: date || new Date().toISOString() });
+    const details = recordDetails(req.body);
+    if (typeof details === 'string' || !canChooseState(await requireState(type, state))) {
+      res.status(400).json({ success: false, error: typeof details === 'string' ? details : 'State requires a previous State' });
+      return;
+    }
+    const created = await createRecord({ profileId, type, state, details, date: date || new Date().toISOString() });
     computeAndSaveProfileStats(profileId).catch(err =>
       console.error(`[Stats] Failed targeted profile update for profile ${profileId}:`, err)
     );
@@ -103,42 +125,40 @@ router.post('/profiles/:id/records', requirePermission('editRecords'), async (re
   }
 });
 
-router.patch('/records/:id', requirePermission('editRecords'), validateEditFields('state', 'date', 'notes'), async (req: Request, res: Response) => {
+router.patch('/records/:id', requirePermission('editRecords'), validateEditFields('state', 'date', 'notes', 'subtype', 'start', 'end'), async (req: Request, res: Response) => {
   try {
     const recordId = parseInt(String(req.params.id), 10);
     if (isNaN(recordId)) {
       res.status(400).json({ success: false, error: 'Invalid record ID' });
       return;
     }
-    const { state, date, notes } = req.body;
-    const fields: { StateLookupId?: number; Date?: string; Notes?: string } = {};
-    if (typeof date === 'string') fields.Date = date;
-    if (typeof notes === 'string') {
-      const trimmed = notes.trim();
-      if (trimmed.length > RECORD_NOTES_MAX_LENGTH) {
-        res.status(400).json({ success: false, error: `Notes must be ${RECORD_NOTES_MAX_LENGTH} characters or fewer` });
-        return;
-      }
-      fields.Notes = trimmed;
-    }
-
-    if (Object.keys(fields).length === 0 && typeof state !== 'string') {
-      res.status(400).json({ success: false, error: 'No valid fields to update' });
-      return;
-    }
-
+    const { state, date } = req.body;
     // Look up the Record (its Profile, and its Type for a new State) before the write clears the cache
     const allRecordsForPatch = await recordsRepository.getAll();
     const recordForPatch = allRecordsForPatch.find(r => r.ID === recordId);
     const patchProfileId = recordForPatch ? recordProfileId(recordForPatch) : undefined;
+    if (!recordForPatch) {
+      res.status(404).json({ success: false, error: 'Record not found' });
+      return;
+    }
+    const fields = recordDetails(req.body, recordForPatch);
+    if (typeof fields === 'string') {
+      res.status(400).json({ success: false, error: fields });
+      return;
+    }
+    if (typeof date === 'string') fields.Date = date;
     let patchState: RecordState | undefined;
     if (typeof state === 'string') {
-      if (!recordForPatch) {
-        res.status(404).json({ success: false, error: 'Record not found' });
+      patchState = await requireState(recordType(recordForPatch), state);
+      if (!canChooseState(patchState, recordStateName(recordForPatch))) {
+        res.status(400).json({ success: false, error: 'State requires a different previous State' });
         return;
       }
-      patchState = await requireState(recordType(recordForPatch), state);
       fields.StateLookupId = patchState.id;
+    }
+    if (!Object.keys(fields).length) {
+      res.status(400).json({ success: false, error: 'No valid fields to update' });
+      return;
     }
 
     await recordsRepository.update(recordId, fields);
@@ -195,6 +215,10 @@ router.post('/records/bulk', requirePermission('bulkEditRecords'), async (req: R
       return;
     }
 
+    if (!canChooseState(await requireState(type, state))) {
+      res.status(400).json({ success: false, error: 'State requires a previous State' });
+      return;
+    }
     const allRecords = await recordsRepository.getAll();
     const recordDate = date || new Date().toISOString();
     let created = 0;
@@ -269,7 +293,8 @@ router.get('/records/export', requirePermission('exportRecords'), async (req: Re
       const type = recordType(r);
       allTypes.add(type);
       if (!recordsByProfile.has(pid)) recordsByProfile.set(pid, new Map());
-      recordsByProfile.get(pid)!.set(type, { state: recordStateName(r), date: r.Date || '' });
+      const shown = toRecordResponse(r, ukToday());
+      recordsByProfile.get(pid)!.set(type, { state: shown.label, date: shown.displayDate ?? shown.date });
     }
 
     // Format date like "8 Sept 2025"

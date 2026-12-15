@@ -32,11 +32,9 @@
     <RecordAddModal
       v-if="showAdd"
       :states="states"
-      :initial-type="addPrefill?.type"
-      :initial-state="addPrefill?.state"
       :working="workingAdd"
       :error="addError"
-      @close="showAdd = false; addPrefill = null"
+      @close="showAdd = false"
       @add="onAdd"
     />
 
@@ -48,7 +46,6 @@
       :error="editError"
       :archive-click="showArchive ? () => emit('viewArchive', editingRecord!) : undefined"
       :is-current="isCurrentRecord(records, editingRecord)"
-      @change-state="onChangeState"
       @close="editingRecord = null"
       @save="onSave"
       @delete="onDelete"
@@ -95,18 +92,7 @@ const workingEdit = ref(false)
 const addError = ref('')
 const editError = ref('')
 
-/** Type and State for Add, when it opens from Edit Record's change of State. */
-const addPrefill = ref<{ type: string; state: string } | null>(null)
-
 function openAdd() {
-  addPrefill.value = null
-  showAdd.value = true
-}
-
-/** A new State for the current Record: add a new Record, pre-filled (#322 §1). */
-function onChangeState(state: string) {
-  addPrefill.value = { type: editingRecord.value!.type, state }
-  editingRecord.value = null
   showAdd.value = true
 }
 
@@ -135,7 +121,6 @@ function onDelete() {
 defineExpose({
   onAddSuccess() {
     showAdd.value = false
-    addPrefill.value = null
     workingAdd.value = false
     addError.value = ''
   },

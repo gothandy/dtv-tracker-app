@@ -16,7 +16,7 @@ export interface RecordFilters {
 
 export const DEFAULT_RECORD_FILTERS: RecordFilters = { type: '', state: '', fy: 'all' }
 
-const STATE_ORDER = ['Invited', 'Accepted', 'Declined', 'Expires', 'Expired']
+const STATE_ORDER = ['Invite', 'Accept', 'Decline', 'Valid', 'Remove']
 const TYPE_ORDER: string[] = [...RECORD_TYPE_NAMES]
 
 export function matchesRecordFilters(record: RecordListItemResponse, filters: RecordFilters): boolean {

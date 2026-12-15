@@ -7,7 +7,7 @@
 import { SharePointRecord } from '../../types/sharepoint';
 import { RULE_STATES, type RecordTypeName } from '../../types/record-types';
 import type { RecordResponse } from '../../types/api-responses';
-import { stateLabel, stateStyle, type RecordState } from '../../types/record-state';
+import { recordDisplay, type RecordState } from '../../types/record-state';
 import { safeParseLookupId } from './data-layer';
 
 /** The ID of the Profile this Record belongs to. */
@@ -81,8 +81,10 @@ export function toRecordResponse(record: SharePointRecord, onDate: string): Reco
     type: recordType(record),
     stateId: state?.id,
     stateName: name,
-    label: state ? stateLabel(state, record.Date, onDate) : name,
-    style: state ? stateStyle(state, record.Date, onDate) : undefined,
+    ...(state ? recordDisplay(state, record.End, onDate) : { label: name }),
+    start: record.Start || undefined,
+    end: record.End || undefined,
+    subtype: record.Subtype || undefined,
     date: record.Date || '',
     notes: record.Notes || undefined,
   };
