@@ -15,21 +15,11 @@
           :show-consent-link="true"
           :allow-edit="true"
           :states="mockStates"
-        >
-          <template #forms="{ adding, editing: item, close }">
-            <SandboxRecordForm
-              v-if="adding || item"
-              :record="item ?? undefined"
-              :records="mockRecords"
-              :states="mockStates"
-              :is-current="!!item && isCurrentRecord(mockRecords, item)"
-              @close="close"
-              @add="onAddRecord($event); close()"
-              @save="onSaveRecord(item!.id, $event); close()"
-              @delete="onDeleteRecord(item!.id); close()"
-            />
-          </template>
-        </ProfileRecordList>
+          ref="adminRef"
+          @add-record="onAddRecord"
+          @save-record="onSaveRecord"
+          @delete-record="onDeleteRecord"
+        />
       </div>
 
       <h2>Records list</h2>
@@ -46,7 +36,7 @@
           @update:selected="selected = $event"
           @edit-record="editing = $event"
         />
-        <SandboxRecordForm
+        <RecordFormModal
           :records="mockRecords"
           v-if="editing"
           :record="editing"
@@ -120,7 +110,7 @@ import { ref, watch } from 'vue'
 import RecordListFilter from '../../components/records/RecordListFilter.vue'
 import RecordListResults from '../../components/records/RecordListResults.vue'
 import RecordListActions from '../../components/records/RecordListActions.vue'
-import SandboxRecordForm from './SandboxRecordForm.vue'
+import RecordFormModal from '../modals/RecordFormModal.vue'
 import type { RecordListItemResponse } from '../../../../types/api-responses'
 import { isCurrentRecord } from '../../utils/currentRecord'
 import { pruneSelectionToVisible } from '../../utils/listSelection'
@@ -128,13 +118,14 @@ import { usePageTitle } from '../../composables/usePageTitle'
 import DefaultLayout from '../../layouts/DefaultLayout.vue'
 import SandboxBackLink from './SandboxBackLink.vue'
 import ProfileRecordList from '../../components/profiles/ProfileRecordList.vue'
-import type { RecordFormValues } from '../../../../types/record-form'
+import type { RecordFormValues, RecordEditValues } from '../../../../types/record-form'
 import { sampleStates as mockStates } from '../../../../types/sample-record-states'
 import { recordDisplay } from '../../../../types/record-state'
 import { ukToday } from '../../../../types/uk-date'
 
 usePageTitle('Sandbox')
 
+const adminRef = ref<InstanceType<typeof ProfileRecordList> | null>(null)
 const events = ref<string[]>([])
 
 function log(msg: string) {
@@ -149,9 +140,10 @@ function onAddRecord(payload: RecordFormValues) {
     start: payload.start, end: payload.end, subtype: payload.subtype, notes: payload.notes,
     stateId: state.id, stateName: state.name, ...recordDisplay(state, payload.end, ukToday()),
   })
+  adminRef.value?.onAddSuccess()
 }
 
-function onSaveRecord(id: number, payload: RecordFormValues) {
+function onSaveRecord(id: number, payload: RecordEditValues) {
   log(`saveRecord id=${id} → ${JSON.stringify(payload)}`)
   const record = mockRecords.value.find(r => r.id === id)!
   const state = mockStates.find(s => s.type === record.type && s.name === payload.state)!
@@ -161,12 +153,14 @@ function onSaveRecord(id: number, payload: RecordFormValues) {
     ...recordDisplay(state, payload.end, ukToday()),
   })
   editing.value = null
+  adminRef.value?.onSaveSuccess()
 }
 
 function onDeleteRecord(id: number) {
   log(`deleteRecord id=${id}`)
   mockRecords.value = mockRecords.value.filter(r => r.id !== id)
   editing.value = null
+  adminRef.value?.onDeleteSuccess()
 }
 
 const mockRecords = ref<RecordListItemResponse[]>([

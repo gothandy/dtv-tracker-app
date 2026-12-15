@@ -183,7 +183,7 @@
         @save="onProfileTransferSave"
       />
 
-      <SandboxRecordForm
+      <RecordFormModal
         :records="exampleRecords"
         is-current
         v-if="open === 'record-add'"
@@ -194,7 +194,7 @@
         @add="onRecordAdd"
       />
 
-      <SandboxRecordForm
+      <RecordFormModal
         :records="exampleRecords"
         is-current
         v-if="open === 'record-edit'"
@@ -207,7 +207,7 @@
         @delete="onRecordDelete"
       />
 
-      <SandboxRecordForm
+      <RecordFormModal
         :records="exampleRecords"
         is-current
         v-if="open === 'record-edit-records'"
@@ -358,7 +358,7 @@ import ConfirmModal from '../modals/ConfirmModal.vue'
 import GroupEditModal from '../modals/GroupEditModal.vue'
 import ProfileEditModal from '../modals/ProfileEditModal.vue'
 import ProfileTransferModal from '../modals/ProfileTransferModal.vue'
-import SandboxRecordForm from './SandboxRecordForm.vue'
+import RecordFormModal from '../modals/RecordFormModal.vue'
 import { sampleStates as mockStates } from '../../../../types/sample-record-states'
 import ProfileBulkRecordsModal from '../modals/ProfileBulkRecordsModal.vue'
 import GroupAddSessionModal from '../modals/GroupAddSessionModal.vue'

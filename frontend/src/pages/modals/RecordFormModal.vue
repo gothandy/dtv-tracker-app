@@ -68,7 +68,7 @@
 import { computed, reactive, ref, useId, watch } from 'vue'
 import type { RecordResponse } from '../../../../types/api-responses'
 import { canChooseState, stateTypes, statesOfType, type RecordState } from '../../../../types/record-state'
-import { initialDetails, recordFormError, recordFormOptions, subtypeSuggestions, type RecordFormValues } from '../../../../types/record-form'
+import { initialDetails, recordFormError, recordFormOptions, subtypeSuggestions, type RecordFormValues, type RecordEditValues, type SubtypeSource } from '../../../../types/record-form'
 import { ukToday } from '../../../../types/uk-date'
 import ModalLayout from '../../components/ModalLayout.vue'
 import AppButton from '../../components/AppButton.vue'
@@ -76,11 +76,11 @@ import FormLayout from '../../components/FormLayout.vue'
 import FormRow from '../../components/FormRow.vue'
 import ModalFormInput from '../../components/forms/ModalFormInput.vue'
 import ModalFormSelect from '../../components/forms/ModalFormSelect.vue'
-import ConfirmModal from '../modals/ConfirmModal.vue'
+import ConfirmModal from './ConfirmModal.vue'
 
 const props = defineProps<{
   states: RecordState[]
-  records: RecordResponse[]
+  records: SubtypeSource[]
   record?: RecordResponse
   isCurrent?: boolean
   title?: string
@@ -92,7 +92,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: []
   add: [payload: RecordFormValues]
-  save: [payload: RecordFormValues]
+  save: [payload: RecordEditValues]
   delete: []
 }>()
 
@@ -138,8 +138,10 @@ function save() {
 function submit() {
   confirming.value = false
   const payload = { ...form, subtype: form.subtype.trim(), notes: form.notes.trim() }
-  if (saved) emit('save', payload)
-  else emit('add', payload)
+  if (saved) {
+    const { type, ...changes } = payload
+    emit('save', changes)
+  } else emit('add', payload)
 }
 </script>
 

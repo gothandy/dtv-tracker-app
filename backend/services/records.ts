@@ -4,6 +4,7 @@
  * with their State attached; nothing else reads the Records Type or Status columns.
  */
 
+import { recordFormOptions, subtypeSuggestions, type SubtypeSource } from '../../types/record-form';
 import { SharePointRecord } from '../../types/sharepoint';
 import { RULE_STATES, type RecordTypeName } from '../../types/record-types';
 import type { RecordResponse } from '../../types/api-responses';
@@ -70,6 +71,16 @@ export function currentRecords(records: SharePointRecord[]): SharePointRecord[] 
 /** The State with this Type and Name, if the States list has one. */
 export function findState(states: RecordState[], type: string, name: string): RecordState | undefined {
   return states.find(s => s.type === type && s.name === name);
+}
+
+/** Only distinct free-text categories are needed for suggestions across Profiles. */
+export function recordSubtypeSources(records: SharePointRecord[]): SubtypeSource[] {
+  const items = records.map(r => ({ type: recordType(r), subtype: r.Subtype }));
+  return [...new Set(items.map(r => r.type))].flatMap(type => {
+    const field = recordFormOptions(type).subtype;
+    if (!field || field.choices) return [];
+    return subtypeSuggestions(items, type).map(subtype => ({ type, subtype }));
+  });
 }
 
 /** The Record as the app shows it: its State, and the label and style it shows on `onDate` (YYYY-MM-DD). */

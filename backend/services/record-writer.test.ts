@@ -9,7 +9,7 @@ vi.mock('./repositories/states-repository', () => ({
 
 import { recordsRepository } from './repositories/records-repository'
 import { statesRepository } from './repositories/states-repository'
-import { createRecord, setRecordState } from './record-writer'
+import { createRecord, setRecordState, recordDetails } from './record-writer'
 
 const states = [
   { id: 1, type: 'Photo Consent', name: 'Accept' },
@@ -68,5 +68,32 @@ describe('setRecordState', () => {
     expect(await setRecordState(records, values, 'refreshDate')).toBe('updated')
     expect(recordsRepository.update).toHaveBeenCalledWith(1, { Date: '2026-11-03' })
     expect(recordsRepository.create).not.toHaveBeenCalled()
+  })
+})
+
+describe('manual Record details', () => {
+  const certificate = { type: 'First Aid Certificate', state: 'Valid', date: '2026-12-01', end: '2029-12-01' }
+  it('maps certificate details, keeping the date separate and omitting an unknown start', () => {
+    expect(recordDetails({ ...certificate, start: '', subtype: ' Outdoor First Aid ', notes: ' Ref 1 ' }))
+      .toEqual({ End: '2029-12-01', Subtype: 'Outdoor First Aid', Notes: 'Ref 1' })
+    expect(recordDetails({ ...certificate, end: '' })).toBe('Expires is required.')
+    expect(recordDetails({ ...certificate, end: '2029-02-29' })).toBe('Invalid Expires')
+    expect(recordDetails({ ...certificate, date: 'not-a-day' })).toBe('Invalid Date')
+  })
+
+  it('validates partial edits against saved values and supports clearing optional details', () => {
+    const saved = { ...record(1, 10, 'Accept'), State: { type: certificate.type, name: certificate.state },
+      Start: '2026-12-01', End: '2029-12-01', Subtype: 'Outdoor First Aid' }
+    expect(recordDetails({ notes: 'Ref 2' }, saved)).toEqual({ Notes: 'Ref 2' })
+    expect(recordDetails({ start: '', subtype: '' }, saved)).toEqual({ Start: '', Subtype: '' })
+    expect(recordDetails({ end: '2025-12-01' }, saved)).toContain('Issued must be')
+  })
+
+  it('enforces the configured level and prevents details for a hidden field', () => {
+    const award = { ...certificate, type: 'DofE', state: 'Request', start: '2026-09-01' }
+    expect(recordDetails({ ...award, subtype: 'Platinum' })).toBe('Choose a listed value.')
+    expect(recordDetails({ ...award, subtype: 'Silver', notes: 'Sample ID' })).toMatchObject({ Subtype: 'Silver', Notes: 'Sample ID' })
+    expect(recordDetails({ type: 'Photo Consent', state: 'Accept', date: certificate.date, start: '', end: '', subtype: '' })).toEqual({})
+    expect(recordDetails({ ...certificate, type: 'Photo Consent' })).toContain('not available')
   })
 })
