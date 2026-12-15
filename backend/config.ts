@@ -135,6 +135,9 @@ const SHAREPOINT_SITES: Record<string, SharePointSite> = {
   'https://dtvolunteers.sharepoint.com/sites/tracker-preview': {
     tagsTermSetId: '14c7dfc2-ee1e-4c30-80f3-0d9149045311',
   },
+  'https://dtvolunteers.sharepoint.com/sites/tracker-preview2': {
+    tagsTermSetId: '14c7dfc2-ee1e-4c30-80f3-0d9149045311',
+  },
 };
 
 /** SharePoint URLs aren't case-sensitive, so match the site regardless of case. */

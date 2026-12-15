@@ -130,7 +130,7 @@ $Identities = @(
 # Each tracker site and the one app that should have a grant on it.
 $Sites = [ordered]@{
     'https://dtvolunteers.sharepoint.com/sites/tracker'         = @{ App = 'DTV Tracker (Production)'; Role = 'write' }
-    'https://dtvolunteers.sharepoint.com/sites/tracker-preview' = @{ App = 'DTV Tracker (Preview)'; Role = 'write' }
+    'https://dtvolunteers.sharepoint.com/sites/tracker-preview2' = @{ App = 'DTV Tracker (Preview)'; Role = 'write' }
 }
 
 # Shared mailboxes (sign-in should be blocked), and slot mailboxes with their mail flow rule.
