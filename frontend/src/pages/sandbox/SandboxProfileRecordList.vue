@@ -25,7 +25,7 @@
       <h2>Records list</h2>
       <div class="demo">
         <RecordListFilter :records="mockRecords" @filtered="filtered = $event" />
-        <RecordListActions :records="filtered" :selected="selected" />
+        <RecordListActions :records="filtered" :selected="selected" allow-export />
         <RecordListResults
           :records="filtered"
           :loading="false"
@@ -136,7 +136,7 @@ function onAddRecord(payload: RecordFormValues) {
   log(`addRecord → ${JSON.stringify(payload)}`)
   const state = mockStates.find(s => s.type === payload.type && s.name === payload.state)!
   mockRecords.value.push({
-    id: nextId++, profileId: 1, profileName: 'Alice Bowen', type: payload.type, date: payload.date,
+    id: nextId++, profileId: 1, profileName: 'Alice Bowen', profileEmail: 'alice@example.org', type: payload.type, date: payload.date,
     start: payload.start, end: payload.end, subtype: payload.subtype, notes: payload.notes,
     stateId: state.id, stateName: state.name, ...recordDisplay(state, payload.end, ukToday()),
   })
@@ -175,7 +175,7 @@ const mockRecords = ref<RecordListItemResponse[]>([
   { type: 'DofE', stateName: 'Approve', date: '2026-09-01', start: '2026-09-01', end: '2027-08-31', subtype: 'Bronze', notes: 'Example ID' },
 ].map((r, i) => {
   const state = mockStates.find(s => s.type === r.type && s.name === r.stateName)!
-  return { id: i + 1, profileId: 1, profileName: 'Alice Bowen', stateId: state.id, ...r, ...recordDisplay(state, r.end, ukToday()) }
+  return { id: i + 1, profileId: 1, profileName: 'Alice Bowen', profileEmail: 'alice@example.org', stateId: state.id, ...r, ...recordDisplay(state, r.end, ukToday()) }
 }))
 let nextId = mockRecords.value.length + 1
 const filtered = ref<RecordListItemResponse[]>([])

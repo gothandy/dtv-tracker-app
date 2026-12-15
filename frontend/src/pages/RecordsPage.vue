@@ -6,7 +6,7 @@
       :records="store.records"
       @filtered="filtered = $event"
     />
-    <RecordListActions :records="filtered" :selected="selected" />
+    <RecordListActions :records="filtered" :selected="selected" :allow-export="viewer.can('exportRecords')" />
     <RecordListResults
       :records="filtered"
       :loading="store.loading"
