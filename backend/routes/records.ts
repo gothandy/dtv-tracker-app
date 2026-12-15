@@ -31,7 +31,7 @@ import { requirePermission } from '../middleware/require-permission';
 import { ukToday } from '../../types/uk-date';
 import type { ApiResponse } from '../../types/sharepoint';
 import type { RecordListItemResponse, RecordListResponse, RecordResponse } from '../../types/api-responses';
-import type { RecordState } from '../../types/record-state';
+import { recordDateText, type RecordState } from '../../types/record-state';
 
 const router: Router = express.Router();
 
@@ -274,7 +274,7 @@ router.get('/records/export', requirePermission('exportRecords'), async (req: Re
     }
 
     // Group records by profile ID
-    const recordsByProfile = new Map<number, Map<string, { state: string; date: string }>>();
+    const recordsByProfile = new Map<number, Map<string, string>>();
     const allTypes = new Set<string>();
     const today = ukToday();
     for (const r of currentRecords(rawRecords)) {
@@ -282,15 +282,9 @@ router.get('/records/export', requirePermission('exportRecords'), async (req: Re
       const type = recordType(r);
       allTypes.add(type);
       if (!recordsByProfile.has(pid)) recordsByProfile.set(pid, new Map());
-      const shown = toRecordResponse(r, ukToday());
-      recordsByProfile.get(pid)!.set(type, { state: shown.label, date: shown.displayDate ?? shown.date });
-    }
-
-    // Format date like "8 Sept 2025"
-    function formatDateShort(dateStr: string): string {
-      if (!dateStr) return '';
-      const d = new Date(dateStr);
-      return d.toLocaleDateString('en-GB', { year: 'numeric', month: 'short', day: 'numeric' });
+      const shown = toRecordResponse(r, today);
+      const date = recordDateText(shown);
+      recordsByProfile.get(pid)!.set(type, date ? shown.label + ' · ' + date : shown.label);
     }
 
     // Sort types alphabetically
@@ -301,7 +295,7 @@ router.get('/records/export', requirePermission('exportRecords'), async (req: Re
     const profileMap = new Map(profiles.map(p => [p.ID, p]));
 
     const csvHeader = ['Name', 'Email', 'Hours Last FY', 'Hours This FY', ...sortedTypes]
-      .map(h => `"${h}"`).join(',');
+      .map(h => '"' + h.replace(/"/g, '""') + '"').join(',');
 
     const csvRows = profileIds
       .map(pid => {
@@ -314,9 +308,7 @@ router.get('/records/export', requirePermission('exportRecords'), async (req: Re
         const thisFY = Math.round(hours.thisFY * 10) / 10;
         const recs = recordsByProfile.get(pid)!;
         const typeCols = sortedTypes.map(t => {
-          const rec = recs.get(t);
-          if (!rec) return '""';
-          const val = rec.date ? `${rec.state} · ${formatDateShort(rec.date)}` : rec.state;
+          const val = recs.get(t) ?? '';
           return `"${val.replace(/"/g, '""')}"`;
         });
         return `"${name}","${email}",${lastFY},${thisFY},${typeCols.join(',')}`;
@@ -327,9 +319,8 @@ router.get('/records/export', requirePermission('exportRecords'), async (req: Re
     csvRows.sort((a, b) => a!.localeCompare(b!));
 
     const csv = [csvHeader, ...csvRows].join('\n');
-    const todayStr = ukToday();
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="${todayStr} DTV Records.csv"`);
+    res.setHeader('Content-Disposition', `attachment; filename="${today} DTV Records.csv"`);
     res.send('\uFEFF' + csv);
   } catch (error: any) {
     console.error('Error exporting records CSV:', error);

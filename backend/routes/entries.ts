@@ -42,7 +42,7 @@ import { renderEmail } from '../services/email-renderer';
 import { buildSessionTemplateVars } from '../services/email-vars';
 import { templatesRepository } from '../services/repositories/templates-repository';
 
-import { computeAndSaveProfileStats } from '../services/profile-stats';
+import { computeAndSaveProfileStats, groupByProfile } from '../services/profile-stats';
 import { cancelledChange } from '../services/entry-cancel';
 import { can } from '../../types/permissions';
 import { refreshSessionMediaStats } from '../services/session-stats';
@@ -55,7 +55,8 @@ import { trackerAccessForProfileUser } from '../services/tracker-access';
 import type { ApiResponse } from '../../types/sharepoint';
 import { requestOrigin } from '../services/request-origin';
 import { ukToday, ukYearAgo } from '../../types/uk-date';
-import { recordFlags } from '../services/record-rules';
+import { recordProfileId } from '../services/records';
+import { entryRecordFlags, recordFlags } from '../services/record-rules';
 
 const router: Router = express.Router();
 
@@ -152,14 +153,16 @@ router.get('/entries/recent', async (req: Request, res: Response) => {
     const cutoff = new Date(Date.now() - hours * 60 * 60 * 1000);
 
     // Fetch both recently created entries and recently cancelled entries in parallel
-    const [rawRecent, rawCancelled, rawSessions, rawGroups, rawProfiles] = await Promise.all([
+    const [rawRecent, rawCancelled, rawSessions, rawGroups, rawProfiles, rawRecords] = await Promise.all([
       entriesRepository.getRecent(cutoff),
       entriesRepository.getRecentlyCancelled(cutoff),
       sessionsRepository.getAll(),
       groupsRepository.getAll(),
       profilesRepository.getAll(),
+      recordsRepository.getAll(),
     ]);
 
+    const recordsByProfile = groupByProfile(rawRecords, recordProfileId);
     const sessionMap = new Map(rawSessions.map(s => [s.ID, s]));
     const groupMap = new Map(rawGroups.map(g => [g.ID, g]));
     const profileMap = new Map(rawProfiles.map((p: any) => [p.ID, p]));
@@ -211,16 +214,12 @@ router.get('/entries/recent', async (req: Request, res: Response) => {
           hours: parseHours(e.Hours),
           count: e.Count || 1,
           isGroup: profile?.IsGroup || false,
-          isMember: profileStats.isMember === true,
-          cardStatus: profileStats.cardStatus ?? undefined,
+          ...entryRecordFlags(vid === undefined ? [] : recordsByProfile.get(vid) ?? [], session.Date),
           hasProfileWarning: profileStats.warnings?.length ? true : undefined,
           accompanyingAdultId: safeParseLookupId(e.AccompanyingAdultLookupId),
           cancelled: e.Cancelled || undefined,
           labels: e.Labels,
           isNew: isNew || undefined,
-          noPhoto: profileStats.noPhoto === true || undefined,
-          isFirstAiderAvailable: profileStats.isFirstAider === true || undefined,
-          isDofE: profileStats.isDofE === true || undefined,
           eventbriteAttendeeId: e[ENTRY_EVENTBRITE_ATTENDEE_ID] || undefined,
         }];
       });
@@ -245,13 +244,15 @@ router.get('/entries', async (req: Request, res: Response) => {
     const todayStr = ukToday();
     const rollingStart = ukYearAgo();
 
-    const [rawEntries, rawSessions, rawGroups, rawProfiles] = await Promise.all([
+    const [rawEntries, rawSessions, rawGroups, rawProfiles, rawRecords] = await Promise.all([
       entriesRepository.getAll(),
       sessionsRepository.getAll(),
       groupsRepository.getAll(),
-      profilesRepository.getAll()
+      profilesRepository.getAll(),
+      recordsRepository.getAll(),
     ]);
 
+    const recordsByProfile = groupByProfile(rawRecords, recordProfileId);
     const sessionMap = new Map(rawSessions.map(s => [s.ID, s]));
     const groupMap = new Map(rawGroups.map(g => [g.ID, g]));
     const profileMap = new Map(rawProfiles.map(p => [p.ID, p]));
@@ -315,9 +316,7 @@ router.get('/entries', async (req: Request, res: Response) => {
           hours: parseHours(e.Hours),
           count: e.Count || 1,
           isGroup: profile?.IsGroup || false,
-          isMember: profileStats.isMember === true,
-          cardStatus: profileStats.cardStatus ?? undefined,
-          isDofE: profileStats.isDofE === true || undefined,
+          ...entryRecordFlags(profileId === undefined ? [] : recordsByProfile.get(profileId) ?? [], session.Date),
           hasProfileWarning: profileStats.warnings?.length ? true : undefined,
           hasAccompanyingAdult: hasAdult,
           accompanyingAdultId: safeParseLookupId(e.AccompanyingAdultLookupId),

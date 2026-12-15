@@ -4,26 +4,24 @@
     :class="record.style ? [`rch-chip--${record.style}`, 'rch-chip--styled'] : ''"
     :disabled="disabled"
   >
-    {{ record.type }} · {{ record.label }}<template v-if="record.displayDate ?? record.date"> · {{ formatDate(record.displayDate ?? record.date) }}</template>
+    {{ record.type }} · {{ record.label }}<template v-if="shownDate"> · {{ shownDate }}</template>
   </button>
 </template>
 
 <script setup lang="ts">
-import type { RecordStateStyle } from '../../../../types/record-state'
+import { computed } from 'vue'
+import { recordDateText, type RecordStateStyle } from '../../../../types/record-state'
 
 /**
  * One Record as a chip: "{Type} · {label} · {Date}" (the Profile page's Records), in its State's
  * style (#322 §3). Click to edit unless disabled. Refined on /sandbox/record-chip.
  */
-defineProps<{
+const props = defineProps<{
   record: { type: string; label: string; style?: RecordStateStyle; date?: string; displayDate?: string }
   disabled?: boolean
 }>()
 
-function formatDate(iso?: string) {
-  if (!iso) return ''
-  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-}
+const shownDate = computed(() => recordDateText(props.record))
 </script>
 
 <style scoped>

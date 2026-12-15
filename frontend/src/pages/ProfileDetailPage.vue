@@ -192,6 +192,7 @@ import ProfileEntryList from '../components/profiles/ProfileEntryList.vue'
 import ProfileDetailActions from '../components/profiles/ProfileDetailActions.vue'
 import ProfileWarnings from '../components/profiles/ProfileWarnings.vue'
 import ProfileLinkedAccounts from '../components/profiles/ProfileLinkedAccounts.vue'
+import { isCurrentRecord } from '../utils/currentRecord'
 import ProfileRecordList from '../components/profiles/ProfileRecordList.vue'
 import RegularList from '../components/RegularList.vue'
 import EntryListItem from '../components/entries/EntryListItem.vue'
@@ -316,9 +317,10 @@ watch(
   }
 )
 
-const isMember = computed(() =>
-  store.profile?.records?.some(r => r.type === 'Charity Membership' && r.stateName === 'Accept') ?? false
-)
+const isMember = computed(() => {
+  const records = store.profile?.records ?? []
+  return records.some(r => r.type === 'Charity Membership' && r.stateName === 'Accept' && isCurrentRecord(records, r))
+})
 
 async function onDeleteProfile() {
   if (!store.profile) return
@@ -549,10 +551,12 @@ function mapProfileEntry(e: ProfileEntryResponse): EntryItem {
       name: store.profile?.name ?? 'Unknown',
       slug: store.profile?.slug,
       isMember: isMember.value,
-      cardStatus: store.profile?.cardStatus,
+      cardStatus: e.cardStatus,
       isGroup: store.profile?.isGroup ?? false,
       hasProfileWarning: !!(store.profile?.warnings?.length),
-      isDofE: store.profile?.isDofE,
+      isDofE: e.isDofE,
+      noPhoto: e.noPhoto,
+      isFirstAiderAvailable: e.isFirstAiderAvailable,
     },
     session: {
       groupKey: e.groupKey ?? '',
@@ -645,6 +649,8 @@ function mapChildEntryToItem(e: EntryListItemResponse): EntryItem {
       isGroup: e.isGroup,
       hasProfileWarning: e.hasProfileWarning,
       isDofE: e.isDofE,
+      noPhoto: e.noPhoto,
+      isFirstAiderAvailable: e.isFirstAiderAvailable,
     },
     session: {
       groupKey: e.groupKey,

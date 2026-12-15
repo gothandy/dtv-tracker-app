@@ -45,9 +45,9 @@ interface EntryIconSource {
   hasProfileWarning?: boolean
   eventbriteAttendeeId?: string
   isNew?: boolean               // profile.stats.sessionIds[0] === sessionId
-  noPhoto?: boolean             // profile.stats.noPhoto (always current)
-  isFirstAiderAvailable?: boolean  // profile.stats.isFirstAider
-  isDofE?: boolean                 // profile.stats.isDofE (DofE · Active)
+  noPhoto?: boolean             // current photo consent
+  isFirstAiderAvailable?: boolean  // certificate valid on the session date
+  isDofE?: boolean                 // approved period covers the session date
 }
 
 /** Builds the full icon list for an entry: profile badges + derived badges + labels */
@@ -79,7 +79,6 @@ export function iconsForEntry(e: EntryIconSource): LabelIcon[] {
   if (e.isChild) icons.push({ icon: 'badges/child.svg', alt: 'Child', type: 'tag' })
   if (e.eventbriteAttendeeId) icons.push({ icon: 'brands/eventbrite.svg', alt: 'Eventbrite', type: 'tag' })
 
-  // Derived from profile.stats
   if (e.isNew) icons.push({ icon: 'badges/new.svg', alt: 'New', type: 'tag' })
   if (e.noPhoto) icons.push({ icon: 'badges/nophoto.svg', alt: 'No Photo', type: 'tag', color: 'red' })
   if (e.isDofE) icons.push({ icon: 'brands/dofe.svg', alt: 'DofE', type: 'tag' })
