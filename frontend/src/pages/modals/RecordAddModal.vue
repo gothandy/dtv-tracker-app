@@ -37,7 +37,7 @@ import FormRow from '../../components/FormRow.vue'
 import ModalFormInput from '../../components/forms/ModalFormInput.vue'
 import ModalFormSelect from '../../components/forms/ModalFormSelect.vue'
 import { ukToday } from '../../../../types/uk-date'
-import { dateLabel, stateTypes, statesOfType, type RecordState } from '../../../../types/record-state'
+import { canChooseState, dateLabel, stateTypes, statesOfType, type RecordState } from '../../../../types/record-state'
 
 export interface AddRecordPayload {
   type: string
@@ -48,9 +48,6 @@ export interface AddRecordPayload {
 const props = defineProps<{
   /** The States list: Types and each Type's States come from here. */
   states: RecordState[]
-  /** Pre-filled Type and State (from Edit Record's change of State). */
-  initialType?: string
-  initialState?: string
   working: boolean
   error?: string
 }>()
@@ -63,16 +60,15 @@ const emit = defineEmits<{
 const today = ukToday()
 
 const form = reactive({
-  type: props.initialType ?? '',
-  state: props.initialState ?? '',
+  type: '',
+  state: '',
   date: today,
 })
 
 const types = computed(() => stateTypes(props.states))
-const typeStates = computed(() => statesOfType(props.states, form.type))
-/** The Date field's label from the chosen State (Before, else After, else Date). */
+const typeStates = computed(() => statesOfType(props.states, form.type).filter(s => canChooseState(s)))
 const dateTitle = computed(() => dateLabel(typeStates.value.find(s => s.name === form.state)))
-watch(() => form.type, () => { form.state = '' })
+watch(() => form.type, () => { form.state = typeStates.value.length === 1 ? typeStates.value[0].name : '' })
 
 function add() {
   if (!form.type || !form.state) return

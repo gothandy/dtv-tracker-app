@@ -310,7 +310,7 @@ watch(
 )
 
 const isMember = computed(() =>
-  store.profile?.records?.some(r => r.type === 'Charity Membership' && r.stateName === 'Accepted') ?? false
+  store.profile?.records?.some(r => r.type === 'Charity Membership' && r.stateName === 'Accept') ?? false
 )
 
 async function onDeleteProfile() {

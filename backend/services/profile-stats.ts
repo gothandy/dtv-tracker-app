@@ -201,7 +201,7 @@ export async function computeAndSaveProfileStats(profileId: number): Promise<voi
   console.log(`[Stats] Profile ${profileId} targeted stats update in ${Date.now() - start}ms`);
 }
 
-function groupByProfile<T>(items: T[], profileIdOf: (item: T) => number | undefined): Map<number, T[]> {
+export function groupByProfile<T>(items: T[], profileIdOf: (item: T) => number | undefined): Map<number, T[]> {
   const map = new Map<number, T[]>();
   for (const item of items) {
     const pid = profileIdOf(item);

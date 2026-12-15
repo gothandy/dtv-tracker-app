@@ -9,33 +9,33 @@ const record = (id: number, profileId: number | string | undefined, type: string
 
 describe('recordProfileId', () => {
   it('reads the Profile lookup, whether SharePoint gives a number or a string', () => {
-    expect(recordProfileId(record(1, 12, 'Photo Consent', 'Accepted'))).toBe(12)
-    expect(recordProfileId(record(1, '12', 'Photo Consent', 'Accepted'))).toBe(12)
-    expect(recordProfileId(record(1, undefined, 'Photo Consent', 'Accepted'))).toBeUndefined()
+    expect(recordProfileId(record(1, 12, 'Photo Consent', 'Accept'))).toBe(12)
+    expect(recordProfileId(record(1, '12', 'Photo Consent', 'Accept'))).toBe(12)
+    expect(recordProfileId(record(1, undefined, 'Photo Consent', 'Accept'))).toBeUndefined()
   })
 })
 
 describe('recordType and recordStateName', () => {
   it('come from the State, not the old columns', () => {
-    const r = { ID: 1, Type: 'Old', Status: 'Old', State: state('Photo Consent', 'Accepted') } as any
+    const r = { ID: 1, Type: 'Old', Status: 'Old', State: state('Photo Consent', 'Accept') } as any
     expect(recordType(r)).toBe('Photo Consent')
-    expect(recordStateName(r)).toBe('Accepted')
+    expect(recordStateName(r)).toBe('Accept')
   })
 
   it('are blank for a Record with no State', () => {
     expect(recordType({ ID: 1, Type: 'Photo Consent' } as any)).toBe('')
-    expect(recordStateName({ ID: 1, Status: 'Accepted' } as any)).toBe('')
+    expect(recordStateName({ ID: 1, Status: 'Accept' } as any)).toBe('')
   })
 })
 
 describe('currentRecord and recordsForProfile', () => {
   const records = [
-    record(1, 10, 'Photo Consent', 'Declined', '2026-01-01'),
-    record(2, 11, 'Photo Consent', 'Accepted', '2026-01-01'),
-    record(3, 10, 'Photo Consent', 'Accepted', '2026-03-01'),
-    record(4, 10, 'Privacy Consent', 'Accepted'),
+    record(1, 10, 'Photo Consent', 'Decline', '2026-01-01'),
+    record(2, 11, 'Photo Consent', 'Accept', '2026-01-01'),
+    record(3, 10, 'Photo Consent', 'Accept', '2026-03-01'),
+    record(4, 10, 'Privacy Consent', 'Accept'),
     record(5, 10, 'Photo Consent', 'Withdrawn', '2026-03-01'),
-    record(6, 10, 'Photo Consent', 'Invited'),
+    record(6, 10, 'Photo Consent', 'Invite'),
   ]
 
   it('is the latest by Date, then the higher ID; a blank Date is the earliest', () => {
@@ -51,7 +51,7 @@ describe('currentRecord and recordsForProfile', () => {
   })
 
   it('currentRecords keeps one Record per Profile and Type, leaving out Records with no Profile or State', () => {
-    const list = [...records, record(7, undefined, 'Photo Consent', 'Accepted'), { ID: 8, ProfileLookupId: 10 } as any]
+    const list = [...records, record(7, undefined, 'Photo Consent', 'Accept'), { ID: 8, ProfileLookupId: 10 } as any]
     expect(currentRecords(list).map(r => r.ID).sort()).toEqual([2, 4, 5])
   })
 
@@ -62,41 +62,41 @@ describe('currentRecord and recordsForProfile', () => {
 
 describe('findState', () => {
   it('matches on Type, then Name', () => {
-    const states = [state('Photo Consent', 'Accepted'), state('Privacy Consent', 'Accepted')]
-    expect(findState(states, 'Privacy Consent', 'Accepted')).toBe(states[1])
-    expect(findState(states, 'Discount Card', 'Accepted')).toBeUndefined()
+    const states = [state('Photo Consent', 'Accept'), state('Privacy Consent', 'Accept')]
+    expect(findState(states, 'Privacy Consent', 'Accept')).toBe(states[1])
+    expect(findState(states, 'Discount Card', 'Accept')).toBeUndefined()
   })
 })
 
 describe('buildBadgeLookups', () => {
   it('finds members and each Profile’s Discount Card State from their current Records', () => {
     const { memberIds, cardStatusMap } = buildBadgeLookups([
-      record(1, 10, 'Charity Membership', 'Accepted'),
-      record(2, 11, 'Charity Membership', 'Invited'),
-      record(3, 10, 'Discount Card', 'Invited', '2026-01-01'),
-      record(4, 10, 'Discount Card', 'Accepted', '2026-02-01'),
-      record(5, undefined, 'Charity Membership', 'Accepted'),
-      record(6, 12, 'Charity Membership', 'Accepted', '2025-01-01'),
+      record(1, 10, 'Charity Membership', 'Accept'),
+      record(2, 11, 'Charity Membership', 'Invite'),
+      record(3, 10, 'Discount Card', 'Invite', '2026-01-01'),
+      record(4, 10, 'Discount Card', 'Accept', '2026-02-01'),
+      record(5, undefined, 'Charity Membership', 'Accept'),
+      record(6, 12, 'Charity Membership', 'Accept', '2025-01-01'),
       record(7, 12, 'Charity Membership', 'Removed', '2026-01-01'),
     ])
     expect([...memberIds]).toEqual([10])
-    expect(cardStatusMap.get(10)).toBe('Accepted')
+    expect(cardStatusMap.get(10)).toBe('Accept')
     expect(cardStatusMap.has(11)).toBe(false)
   })
 })
 
 describe('toRecordResponse', () => {
   it('gives the State, and the label and style it shows on the day', () => {
-    const permit = state('Parking Permit', 'Active', { before: 'Expires', after: 'Expired', beforeStyle: 'Active', afterStyle: 'Warn' })
-    const r = { ID: 7, ProfileLookupId: 10, State: permit, Date: '2026-12-31', Notes: 'AB12 CDE' } as any
+    const permit = state('Parking Permit', 'Active', { config: { display: { beforeEnd: { label: 'Expires', style: 'Active' }, afterEnd: { label: 'Expired', style: 'Warn' } } } })
+    const r = { ID: 7, ProfileLookupId: 10, State: permit, Date: '2026-01-01', End: '2026-12-31', Notes: 'AB12 CDE' } as any
     expect(toRecordResponse(r, '2026-11-04')).toEqual({
       id: 7, type: 'Parking Permit', stateId: permit.id, stateName: 'Active',
-      label: 'Expires', style: 'active', date: '2026-12-31', notes: 'AB12 CDE',
+      label: 'Expires', style: 'active', date: '2026-01-01', displayDate: '2026-12-31', end: '2026-12-31', notes: 'AB12 CDE',
     })
     expect(toRecordResponse(r, '2027-01-01')).toMatchObject({ label: 'Expired', style: 'warn' })
   })
 
   it('shows the State Name for a From State with no labels', () => {
-    expect(toRecordResponse(record(1, 10, 'Photo Consent', 'Accepted', '2026-01-01'), '2026-11-04')).toMatchObject({ label: 'Accepted', style: undefined })
+    expect(toRecordResponse(record(1, 10, 'Photo Consent', 'Accept', '2026-01-01'), '2026-11-04')).toMatchObject({ label: 'Accept', style: undefined })
   })
 })

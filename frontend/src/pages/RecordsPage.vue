@@ -29,20 +29,8 @@
       :working="editWorking"
       :error="editError"
       @close="closeEditModal"
-      @change-state="onChangeState"
       @save="onSave"
       @delete="onDelete"
-    />
-
-    <RecordAddModal
-      v-if="adding"
-      :states="states"
-      :initial-type="adding.type"
-      :initial-state="adding.state"
-      :working="addWorking"
-      :error="addError"
-      @close="adding = null"
-      @add="onAdd"
     />
   </DefaultLayout>
 </template>
@@ -60,7 +48,6 @@ import RecordListFilter from '../components/records/RecordListFilter.vue'
 import RecordListActions from '../components/records/RecordListActions.vue'
 import RecordListResults from '../components/records/RecordListResults.vue'
 import RecordEditModal, { type SaveRecordPayload } from './modals/RecordEditModal.vue'
-import RecordAddModal, { type AddRecordPayload } from './modals/RecordAddModal.vue'
 import { isCurrentRecord } from '../utils/currentRecord'
 import { profilePath, recordsPath } from '../router/index'
 import { pruneSelectionToVisible } from '../utils/listSelection'
@@ -75,11 +62,6 @@ const states = ref<RecordState[]>([])
 const editingRecord = ref<RecordListItemResponse | null>(null)
 const editWorking = ref(false)
 const editError = ref<string | undefined>()
-
-/** Add Record, opened from Edit's change of State: the Record it follows (its Profile), and the new State. */
-const adding = ref<{ from: RecordListItemResponse; type: string; state: string } | null>(null)
-const addWorking = ref(false)
-const addError = ref<string | undefined>()
 
 watch(filtered, list => {
   const pruned = pruneSelectionToVisible(selected.value, list)
@@ -110,41 +92,6 @@ function onViewArchive() {
   router.push(recordsPath({ id: r.profileId, name: r.profileName, type: r.type }))
 }
 
-/** A new State for the current Record: add a new Record for the same Profile and Type (#322 §1). */
-function onChangeState(state: string) {
-  const from = editingRecord.value
-  if (!from) return
-  closeEditModal()
-  adding.value = { from, type: from.type, state }
-  addWorking.value = false
-  addError.value = undefined
-}
-
-async function onAdd(payload: AddRecordPayload) {
-  const from = adding.value?.from
-  if (!from || from.profileId === undefined) return
-  addWorking.value = true
-  addError.value = undefined
-  try {
-    const res = await fetch(`/api/profiles/${from.profileId}/records`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    })
-    if (!res.ok) throw new Error(`Add failed (${res.status})`)
-    const record = (await res.json()).data?.record
-    if (record) {
-      store.records = [...store.records, { ...record, profileId: from.profileId, profileName: from.profileName, profileSlug: from.profileSlug }]
-    }
-    adding.value = null
-  } catch (e) {
-    console.error('[RecordsPage] add failed', e)
-    addError.value = 'Failed to add — please try again'
-  } finally {
-    addWorking.value = false
-  }
-}
-
 function closeEditModal() {
   editingRecord.value = null
   editWorking.value = false
@@ -164,7 +111,7 @@ async function onSave(payload: SaveRecordPayload) {
     if (!res.ok) throw new Error(`Save failed (${res.status})`)
     const saved = (await res.json()).data?.record
     const stored = store.records.find(r => r.id === editingRecord.value!.id)
-    if (saved && stored) Object.assign(stored, saved)
+    if (saved && stored) Object.assign(stored, { displayDate: undefined, style: undefined, notes: undefined }, saved)
     closeEditModal()
   } catch (e) {
     console.error('[RecordsPage] save failed', e)

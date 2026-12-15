@@ -71,8 +71,7 @@ export function iconsForEntry(e: EntryIconSource): LabelIcon[] {
 
   // Profile-level badges (always from profile fields)
   if (e.isMember) icons.push({ icon: 'badges/member.svg', alt: 'Charity Member', type: 'badge' })
-  if (e.cardStatus === 'Accepted') icons.push({ icon: 'badges/card.svg', alt: 'Benefits Card', type: 'badge' })
-  if (e.cardStatus === 'Invited')  icons.push({ icon: 'badges/card.svg', alt: 'Card Invited', type: 'badge', color: 'orange' })
+  if (e.cardStatus === 'Valid') icons.push({ icon: 'badges/card.svg', alt: 'Benefits Card', type: 'badge' })
   if (e.isGroup) icons.push({ icon: 'badges/group.svg', alt: 'Group / Company', type: 'badge' })
   if (e.hasProfileWarning) icons.push({ icon: 'status/warning.svg', alt: 'Profile Warning', type: 'badge', color: 'red' })
 

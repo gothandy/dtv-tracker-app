@@ -136,13 +136,14 @@ describe('iconsForEntry — member badges', () => {
     expect(iconsForEntry({ isMember: true, isGroup: true }).some(i => i.alt === 'Charity Member')).toBe(true)
   })
 
-  it('shows Benefits Card for Accepted cardStatus', () => {
-    expect(iconsForEntry({ cardStatus: 'Accepted' }).some(i => i.alt === 'Benefits Card')).toBe(true)
+  it('shows Benefits Card for Valid cardStatus', () => {
+    expect(iconsForEntry({ cardStatus: 'Valid' }).some(i => i.alt === 'Benefits Card')).toBe(true)
   })
 
-  it('shows Card Invited for Invited cardStatus', () => {
-    const icons = iconsForEntry({ cardStatus: 'Invited' })
-    expect(icons.some(i => i.alt === 'Card Invited')).toBe(true)
+  it('shows no card badge for an invitation or acceptance', () => {
+    for (const cardStatus of ['Invite', 'Accept']) {
+      expect(iconsForEntry({ cardStatus }).some(i => i.icon === 'badges/card.svg')).toBe(false)
+    }
   })
 
   it('shows the DofE icon when isDofE', () => {

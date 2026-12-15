@@ -8,7 +8,7 @@
         </div>
         <div class="rli-right">
           <span class="rli-state" :class="record.style ? `rli-text--${record.style}` : ''">{{ record.label }}</span>
-          <span v-if="record.date" class="rli-date">{{ formatDate(record.date) }}</span>
+          <span v-if="record.displayDate ?? record.date" class="rli-date">{{ formatDate(record.displayDate ?? record.date) }}</span>
         </div>
       </div>
       <span v-if="record.notes" class="rli-notes">{{ record.notes }}</span>

@@ -165,12 +165,16 @@ export interface RecordResponse {
   stateId?: number;
   /** The State's Name: what Add and Edit offer, filters list and the rules match on. */
   stateName: string;
-  /** What the Record shows on the day it's read: the State's Before or After label (#322 §3). */
+  /** What the Record shows on the day it's read: the configured label. */
   label: string;
   /** The style for that label; absent = Default (sand). */
   style?: import('./record-state').RecordStateStyle;
   /** The Record's date (YYYY-MM-DD). */
   date: string;
+  displayDate?: string;
+  start?: string;
+  end?: string;
+  subtype?: string;
   notes?: string;
 }
 

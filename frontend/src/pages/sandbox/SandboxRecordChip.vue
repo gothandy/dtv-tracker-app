@@ -47,11 +47,10 @@ function log(record: Chip) {
 
 type Chip = { type: string; label: string; style?: RecordStateStyle; date?: string }
 
-/** A From State shows its After label; an Until State its Before label up to its Date, then After. */
 const examples: Chip[] = [
-  { type: 'Privacy Consent', label: 'Given', style: 'active', date: '2025-09-01' },
+  { type: 'Privacy Consent', label: 'Accepted', style: 'active', date: '2025-09-01' },
   { type: 'Parking Permit', label: 'Invited', style: 'info', date: '2026-01-15' },
-  { type: 'Parking Permit', label: 'Expires', style: 'active', date: '2026-12-31' },
+  { type: 'Parking Permit', label: 'Valid until', style: 'active', date: '2026-12-31' },
   { type: 'First Aid Certificate', label: 'Expired', style: 'warn', date: '2025-08-22' },
   { type: 'Photo Consent', label: 'Declined', date: '2026-03-01' },
 ]

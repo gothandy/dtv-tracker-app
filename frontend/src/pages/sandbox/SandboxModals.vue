@@ -278,12 +278,12 @@
       <ConfirmModal
         v-if="open === 'confirm'"
         title="Change State?"
-        body="Updating the Record to Withdrawn will archive this Record and create a new one."
-        confirm-label="Add New"
-        confirm-icon="add"
+        body="Update this Record to Accept?"
+        confirm-label="Save"
+        confirm-icon="save"
         :working="working"
         @close="closeModal('close')"
-        @confirm="simulate('confirm: Add New')"
+        @confirm="simulate('confirm: Save')"
       />
 
       <DeleteModal
@@ -354,7 +354,7 @@ import ProfileEditModal from '../modals/ProfileEditModal.vue'
 import ProfileTransferModal from '../modals/ProfileTransferModal.vue'
 import RecordAddModal from '../modals/RecordAddModal.vue'
 import RecordEditModal from '../modals/RecordEditModal.vue'
-import type { RecordState } from '../../../../types/record-state'
+import { sampleStates as mockStates } from '../../../../types/sample-record-states'
 import ProfileBulkRecordsModal from '../modals/ProfileBulkRecordsModal.vue'
 import GroupAddSessionModal from '../modals/GroupAddSessionModal.vue'
 import GroupAddFromEventbriteModal, { type EventbriteEventOption } from '../modals/GroupAddFromEventbriteModal.vue'
@@ -608,22 +608,7 @@ const mockTransferProfiles: PickerProfile[] = [
   { id: 4, name: 'David Evans', email: 'david@example.com' },
 ]
 
-const mockStates: RecordState[] = [
-  { id: 1, type: 'Parking Permit', name: 'Invite', after: 'Invited' },
-  { id: 2, type: 'Parking Permit', name: 'Decline', after: 'Declined' },
-  { id: 3, type: 'Parking Permit', name: 'Active', before: 'Expires', after: 'Expired' },
-  { id: 4, type: 'Privacy Consent', name: 'Invited' },
-  { id: 5, type: 'Privacy Consent', name: 'Accepted' },
-  { id: 6, type: 'Photo Consent', name: 'Accepted' },
-  { id: 7, type: 'Photo Consent', name: 'Declined' },
-  { id: 8, type: 'Charity Membership', name: 'Invited' },
-  { id: 9, type: 'Charity Membership', name: 'Accepted' },
-  { id: 10, type: 'Discount Card', name: 'Invited' },
-  { id: 11, type: 'Discount Card', name: 'Accepted' },
-  { id: 12, type: 'First Aid Certificate', name: 'Active', before: 'Expires', after: 'Expired' },
-  { id: 13, type: 'DofE', name: 'Active', before: 'Starts', after: 'Started' },
-]
-const mockRecord = { id: 1, type: 'Charity Membership', stateName: 'Invited', label: 'Invited', date: '2026-01-15T00:00:00Z', notes: 'Form sent by email' }
+const mockRecord = { id: 1, type: 'Charity Membership', stateName: 'Invite', label: 'Invited', date: '2026-01-15T00:00:00Z', notes: 'Form sent by email' }
 
 const session = { groupKey: 'dhsc', groupName: 'Sheepskull', date: '2026-04-19' }
 const mockEntries: EntryItem[] = [

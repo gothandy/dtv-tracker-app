@@ -147,8 +147,10 @@ export interface SharePointRecord extends SharePointBaseItem {
   StateLookupId?: number | string;
   /** The State the lookup points at, attached when the Records are read (recordsRepository.getAll). */
   State?: import('./record-state').RecordState;
-  /** The date of the Record: when it happened, or will (e.g. an expiry). */
   Date?: string;
+  Start?: string;
+  End?: string;
+  Subtype?: string;
   Notes?: string;
 }
 
