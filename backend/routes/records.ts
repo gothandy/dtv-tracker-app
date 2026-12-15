@@ -6,7 +6,7 @@
 
 import express, { Request, Response, Router } from 'express';
 import { validateEditFields } from '../middleware/validate-edit-fields';
-import { recordsRepository, type RecordFields } from '../services/repositories/records-repository';
+import { recordsRepository } from '../services/repositories/records-repository';
 import { profilesRepository } from '../services/repositories/profiles-repository';
 import { sessionsRepository } from '../services/repositories/sessions-repository';
 import { entriesRepository } from '../services/repositories/entries-repository';
@@ -24,33 +24,14 @@ import {
 import { PROFILE_LOOKUP, SESSION_LOOKUP } from '../services/field-names';
 import { statesRepository } from '../services/repositories/states-repository';
 import { computeAndSaveProfileStats } from '../services/profile-stats';
-import { currentRecords, recordProfileId, recordStateName, recordType, toRecordResponse } from '../services/records';
-import { createRecord, requireState, setRecordState } from '../services/record-writer';
+import { can } from '../../types/permissions';
+import { currentRecords, findState, recordSubtypeSources, recordProfileId, recordStateName, recordType, toRecordResponse } from '../services/records';
+import { createRecord, recordDetails, requireState, setRecordState } from '../services/record-writer';
 import { requirePermission } from '../middleware/require-permission';
 import { ukToday } from '../../types/uk-date';
 import type { ApiResponse } from '../../types/sharepoint';
 import type { RecordListItemResponse, RecordListResponse, RecordResponse } from '../../types/api-responses';
 import { canChooseState, type RecordState } from '../../types/record-state';
-
-/** Accept only editable details. Omitted fields retain their stored value on PATCH. */
-function recordDetails(body: Request['body'], existing: RecordFields = {}): RecordFields | string {
-  const fields: RecordFields = {};
-  for (const key of ['Notes', 'Subtype', 'Start', 'End'] as const) {
-    const raw = body[key.toLowerCase()];
-    if (raw === undefined) continue;
-    if (typeof raw !== 'string') return key + ' must be text';
-    const value = raw.trim();
-    if (key === 'Start' || key === 'End') {
-      if (value && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(Date.parse(value)) ||
-        new Date(value).toISOString().slice(0, 10) !== value)) return 'Invalid ' + key;
-    } else if (value.length > 255) return key + ' must be 255 characters or fewer';
-    fields[key] = value;
-  }
-  const start = fields.Start ?? existing.Start;
-  const end = fields.End ?? existing.End;
-  if (start && end && start > end) return 'Start must be on or before End';
-  return fields;
-}
 
 const router: Router = express.Router();
 
@@ -87,14 +68,17 @@ router.get('/profiles/records/options', requirePermission('viewRecordOptions'), 
   try {
     // The States list: Add and Edit offer each Type's States (#322 §3)
     const states = (await statesRepository.getStates()).slice().sort((a, b) => a.id - b.id);
-    res.json({ success: true, data: { states } });
+    const subtypes = req.query.subtypes === '1' && can(req.session.user?.role, 'editRecords')
+      ? recordSubtypeSources(await recordsRepository.getAll())
+      : undefined;
+    res.json({ success: true, data: { states, subtypes } });
   } catch (error: any) {
     console.error('Error fetching record options:', error);
     res.status(500).json({ success: false, error: 'Failed to fetch record options' });
   }
 });
 
-router.post('/profiles/:id/records', requirePermission('editRecords'), async (req: Request, res: Response) => {
+router.post('/profiles/:id/records', requirePermission('editRecords'), validateEditFields('type', 'state', 'date', 'start', 'end', 'subtype', 'notes'), async (req: Request, res: Response) => {
   try {
     const profileId = parseInt(String(req.params.id), 10);
     if (isNaN(profileId)) {
@@ -108,11 +92,16 @@ router.post('/profiles/:id/records', requirePermission('editRecords'), async (re
     }
 
     const details = recordDetails(req.body);
-    if (typeof details === 'string' || !canChooseState(await requireState(type, state))) {
-      res.status(400).json({ success: false, error: typeof details === 'string' ? details : 'State requires a previous State' });
+    if (typeof details === 'string') {
+      res.status(400).json({ success: false, error: details });
       return;
     }
-    const created = await createRecord({ profileId, type, state, details, date: date || new Date().toISOString() });
+    const target = findState(await statesRepository.getStates(), type, state);
+    if (!target || !canChooseState(target)) {
+      res.status(400).json({ success: false, error: 'Choose a valid initial State for this Record Type.' });
+      return;
+    }
+    const created = await createRecord({ profileId, type, state, details, date });
     computeAndSaveProfileStats(profileId).catch(err =>
       console.error(`[Stats] Failed targeted profile update for profile ${profileId}:`, err)
     );
@@ -146,11 +135,11 @@ router.patch('/records/:id', requirePermission('editRecords'), validateEditField
       res.status(400).json({ success: false, error: fields });
       return;
     }
-    if (typeof date === 'string') fields.Date = date;
+    if (typeof date === 'string' && date !== recordForPatch.Date) fields.Date = date;
     let patchState: RecordState | undefined;
     if (typeof state === 'string') {
-      patchState = await requireState(recordType(recordForPatch), state);
-      if (!canChooseState(patchState, recordStateName(recordForPatch))) {
+      patchState = findState(await statesRepository.getStates(), recordType(recordForPatch), state);
+      if (!patchState || !canChooseState(patchState, recordStateName(recordForPatch))) {
         res.status(400).json({ success: false, error: 'State requires a different previous State' });
         return;
       }

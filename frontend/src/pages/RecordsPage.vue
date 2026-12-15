@@ -18,7 +18,8 @@
       @edit-record="onEditRecord"
     />
 
-    <RecordEditModal
+    <RecordFormModal
+      :records="store.records"
       v-if="editingRecord"
       :record="editingRecord"
       :states="states"
@@ -36,6 +37,7 @@
 </template>
 
 <script setup lang="ts">
+import { apiErrorMessage } from '../utils/api-error'
 import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useRecordListStore } from '../stores/recordList'
@@ -47,7 +49,8 @@ import PageHeader from '../components/PageHeader.vue'
 import RecordListFilter from '../components/records/RecordListFilter.vue'
 import RecordListActions from '../components/records/RecordListActions.vue'
 import RecordListResults from '../components/records/RecordListResults.vue'
-import RecordEditModal, { type SaveRecordPayload } from './modals/RecordEditModal.vue'
+import RecordFormModal from './modals/RecordFormModal.vue'
+import type { RecordEditValues } from '../../../types/record-form'
 import { isCurrentRecord } from '../utils/currentRecord'
 import { profilePath, recordsPath } from '../router/index'
 import { pruneSelectionToVisible } from '../utils/listSelection'
@@ -98,7 +101,7 @@ function closeEditModal() {
   editError.value = undefined
 }
 
-async function onSave(payload: SaveRecordPayload) {
+async function onSave(payload: RecordEditValues) {
   if (!editingRecord.value) return
   editWorking.value = true
   editError.value = undefined
@@ -108,10 +111,14 @@ async function onSave(payload: SaveRecordPayload) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     })
-    if (!res.ok) throw new Error(`Save failed (${res.status})`)
+    if (!res.ok) {
+      editError.value = await apiErrorMessage(res, 'Failed to save — please try again')
+      editWorking.value = false
+      return
+    }
     const saved = (await res.json()).data?.record
     const stored = store.records.find(r => r.id === editingRecord.value!.id)
-    if (saved && stored) Object.assign(stored, { displayDate: undefined, style: undefined, notes: undefined }, saved)
+    if (saved && stored) Object.assign(stored, { displayDate: undefined, style: undefined, notes: undefined, start: undefined, end: undefined, subtype: undefined }, saved)
     closeEditModal()
   } catch (e) {
     console.error('[RecordsPage] save failed', e)

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildBadgeLookups, currentRecord, currentRecords, findState, recordProfileId, recordStateName, recordType, recordsForProfile, toRecordResponse } from './records'
+import { recordSubtypeSources, buildBadgeLookups, currentRecord, currentRecords, findState, recordProfileId, recordStateName, recordType, recordsForProfile, toRecordResponse } from './records'
 import type { RecordState } from '../../types/record-state'
 
 let nextStateId = 100
@@ -99,4 +99,13 @@ describe('toRecordResponse', () => {
   it('shows the State Name for a From State with no labels', () => {
     expect(toRecordResponse(record(1, 10, 'Photo Consent', 'Accept', '2026-01-01'), '2026-11-04')).toMatchObject({ label: 'Accept', style: undefined })
   })
+})
+
+it('offers only unique free-text classifications, without notes or identifiers', () => {
+  const first = { ...record(1, 10, 'First Aid Certificate', 'Valid'), Subtype: ' First Aid at Work ', Notes: 'Private' }
+  expect(recordSubtypeSources([
+    first, { ...first, ID: 2, Subtype: 'first aid at work' },
+    { ...record(3, 11, 'DofE', 'Approve'), Subtype: 'Gold' },
+    { ...record(4, 11, 'Photo Consent', 'Accept'), Notes: 'Private' },
+  ])).toEqual([{ type: 'First Aid Certificate', subtype: 'First Aid at Work' }])
 })

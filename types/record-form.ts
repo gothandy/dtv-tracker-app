@@ -51,11 +51,20 @@ export function initialDetails(type: string, today: string) {
 
 export type RecordFormValues = ReturnType<typeof initialDetails> & { type: string; state: string; date: string }
 
+export type RecordEditValues = Omit<RecordFormValues, 'type'>
+export type SubtypeSource = { type: string; subtype?: string }
+
 export function recordFormError(form: RecordFormValues): string {
   if (!form.type || !form.state || !form.date) return 'Choose a type, state and date.'
   const fields = recordFormOptions(form.type)
+  for (const key of ['date', 'start', 'end'] as const) {
+    const day = form[key]
+    if (day && (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(Date.parse(day)) ||
+      new Date(day).toISOString().slice(0, 10) !== day)) return 'Invalid ' + (key === 'date' ? 'Date' : fields[key]?.label ?? key)
+  }
   for (const key of ['start', 'end', 'subtype', 'notes'] as const) {
     const field = fields[key]
+    if (field && form[key].trim().length > 255) return field.label + ' must be 255 characters or fewer.'
     if (field?.required && !form[key].trim()) return field.label + ' is required.'
   }
   if (fields.start && fields.end && form.start && form.end && form.start > form.end) {
@@ -66,7 +75,7 @@ export function recordFormError(form: RecordFormValues): string {
   return ''
 }
 
-export function subtypeSuggestions(records: { type: string; subtype?: string }[], type: string): string[] {
+export function subtypeSuggestions(records: SubtypeSource[], type: string): string[] {
   const values = new Map<string, string>()
   for (const r of records) {
     if (r.type !== type) continue

@@ -5,7 +5,7 @@ import { RECORD_TYPE_NAMES } from './record-types'
 const date = '2026-09-01'
 const certificate = { type: 'First Aid Certificate', state: 'Valid', date, ...initialDetails('First Aid Certificate', date) }
 
-describe('Sandbox record form', () => {
+describe('Record form', () => {
   it('shows periods for four types and defaults Notes on minimal configurations', () => {
     expect(RECORD_TYPE_NAMES.filter(t => recordFormOptions(t).end)).toEqual([
       'Discount Card', 'Parking Permit', 'First Aid Certificate', 'DofE',

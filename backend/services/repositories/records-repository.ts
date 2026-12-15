@@ -66,7 +66,12 @@ class RecordsRepository {
   }
 
   async update(itemId: number, fields: RecordFields): Promise<void> {
-    await sharePointClient.updateListItem(this.listGuid, itemId, fields, this.dateOnlyFields);
+    // Graph clears a date column with null. An omitted field must remain untouched.
+    const patch: Record<string, unknown> = { ...fields };
+    for (const key of this.dateOnlyFields) {
+      if (patch[key] === '') patch[key] = null;
+    }
+    await sharePointClient.updateListItem(this.listGuid, itemId, patch, this.dateOnlyFields);
     sharePointClient.clearCacheKey('records');
   }
 
