@@ -303,6 +303,8 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 - [ ] Type and State filters; FY is on the Record's Date: All FY, each FY the Records' Dates fall in, Rolling (the year up to today) and Future (today or later), each only when it would show a Record; Records with no Date only under All FY
 - [ ] Filters cascade (each offers only what the others leave) and are kept in the address; Share copies the filtered link
 - [ ] Select all / tick cards: the count shows `n / total records`; changing filters drops ticked cards no longer shown
+- [ ] **Download CSV** is disabled until a visible Record is selected. Select two Records for one volunteer and check that the file contains two rows in list order. Filter one out and download again to confirm it is excluded.
+- [ ] Check the columns are Name, Email, Type, State, Date, Start, End, Subtype and Notes. State uses the saved name. Dates use YYYY-MM-DD. Missing fields stay blank and quoted or multiline Notes stay in one cell. The Tools summary export is unchanged.
 - [ ] Edit Record (Admin): **View Archive** at the top (with View Profile on the Records page) opens the Records page for that Profile and Type, with the chip and Type filter set; from the Records page the filters change in place
 - [ ] Profile page (Admin): Records header shows **View All**, which opens the Records page filtered to that Profile with a chip of its name; clicking the chip clears it; the filter is kept in the address. Check In doesn't see View All
 - [ ] Click a card: Edit Record with the Profile's name as title and View Profile at the top; Save (State, Date, Notes) and Delete update the list

@@ -42,17 +42,18 @@ router.get('/records', requirePermission('viewRecords'), async (req: Request, re
       profilesRepository.getAll()
     ]);
     const today = ukToday();
-    const profileNames = new Map(rawProfiles.map(p => [p.ID, p.Title]));
+    const profiles = new Map(rawProfiles.map(p => [p.ID, p]));
+    const allowExport = can(req.session.user?.role, 'exportRecords');
 
     const data: RecordListItemResponse[] = rawRecords.map(r => {
       const profileId = recordProfileId(r);
-      const known = profileId !== undefined && profileNames.has(profileId);
-      const name = known ? profileNames.get(profileId!) : undefined;
+      const profile = profileId === undefined ? undefined : profiles.get(profileId);
       return {
         ...toRecordResponse(r, today),
         profileId,
-        profileName: name,
-        profileSlug: known ? profileSlug(name, profileId!) : undefined,
+        profileName: profile?.Title,
+        profileEmail: allowExport ? profile?.Email : undefined,
+        profileSlug: profile ? profileSlug(profile.Title, profile.ID) : undefined,
       };
     });
 

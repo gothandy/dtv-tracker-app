@@ -185,6 +185,7 @@ export interface RecordResponse {
 
 /** A Record on the Records page, with the Profile it belongs to. */
 export interface RecordListItemResponse extends RecordResponse {
+  profileEmail?: string;
   profileId?: number;
   profileName?: string;
   profileSlug?: string;
