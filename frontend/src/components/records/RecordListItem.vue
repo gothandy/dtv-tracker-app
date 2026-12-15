@@ -8,7 +8,7 @@
         </div>
         <div class="rli-right">
           <span class="rli-state" :class="record.style ? `rli-text--${record.style}` : ''">{{ record.label }}</span>
-          <span v-if="record.displayDate ?? record.date" class="rli-date">{{ formatDate(record.displayDate ?? record.date) }}</span>
+          <span v-if="shownDate" class="rli-date">{{ shownDate }}</span>
         </div>
       </div>
       <span v-if="record.notes" class="rli-notes">{{ record.notes }}</span>
@@ -17,17 +17,17 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
+import { recordDateText } from '../../../../types/record-state'
 import type { RecordListItemResponse } from '../../../../types/api-responses'
 
 /** One Record on the Records page: its label and style come with it (#322 §3). */
-defineProps<{
+const props = defineProps<{
   record: RecordListItemResponse
   selected?: boolean
 }>()
 
-function formatDate(date: string): string {
-  return new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-}
+const shownDate = computed(() => recordDateText(props.record))
 </script>
 
 <style scoped>

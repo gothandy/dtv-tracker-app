@@ -45,3 +45,15 @@ export function statesOfType(states: RecordState[], type: string): RecordState[]
 export function dateLabel(state: RecordState | undefined): string {
   return state?.config?.display?.stateDate?.label || 'Date';
 }
+
+const shortDate = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
+});
+
+/** Records store calendar days. An explicitly empty display date means End is unknown. */
+export function recordDateText(record: { displayDate?: string; date?: string }): string {
+  const day = (record.displayDate ?? record.date)?.slice(0, 10);
+  if (!day) return '';
+  const date = new Date(day);
+  return Number.isNaN(date.getTime()) ? '' : shortDate.format(date);
+}

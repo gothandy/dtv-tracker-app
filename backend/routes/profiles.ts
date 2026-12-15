@@ -48,7 +48,7 @@ import { requestOrigin } from '../services/request-origin';
 import { ukToday } from '../../types/uk-date';
 import { buildBadgeLookups, currentRecords, recordProfileId, recordStateName, recordsForProfile, recordType, toRecordResponse } from '../services/records';
 import { setRecordState } from '../services/record-writer';
-import { recordFlags } from '../services/record-rules';
+import { entryRecordFlags, recordFlags } from '../services/record-rules';
 import type { RecordTypeName } from '../../types/record-types';
 import { hoursInView, matchesHoursFilter, sessionsInView } from '../../types/hours';
 import { matchesProfileRecordFilter, oneRecordPerType } from '../../types/profile-record-filter';
@@ -668,6 +668,7 @@ router.get('/profiles/:slug', async (req: Request, res: Response) => {
       } catch { /* skip malformed */ }
     }
 
+    const profileRecords = recordsForProfile(rawRecords, spProfile.ID);
     // Build entry responses sorted by date desc
     const entryResponses: ProfileEntryResponse[] = profileEntries
       .map(e => {
@@ -679,6 +680,7 @@ router.get('/profiles/:slug', async (req: Request, res: Response) => {
         const sessionFY = date ? calculateFinancialYear(new Date(date)) : 0;
         return {
           id: e.ID,
+          ...entryRecordFlags(profileRecords, date),
           date,
           groupKey: groupId !== undefined ? groupKeyMap.get(groupId) : undefined,
           groupName: group?.Name || group?.Title,
@@ -699,8 +701,6 @@ router.get('/profiles/:slug', async (req: Request, res: Response) => {
 
     const currentEmails = parseEmails(spProfile.Email);
 
-    // Filter consent records for this profile from the already-fetched batch
-    const profileRecords = recordsForProfile(rawRecords, spProfile.ID);
     const today = ukToday();
     const badges = buildBadgeLookups(profileRecords);
     const records = profileRecords.map(r => toRecordResponse(r, today));

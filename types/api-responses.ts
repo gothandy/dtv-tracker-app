@@ -127,6 +127,11 @@ export interface ProfileResponse {
 }
 
 export interface ProfileEntryResponse {
+  isMember?: boolean;
+  cardStatus?: string;
+  isDofE?: boolean;
+  isFirstAiderAvailable?: boolean;
+  noPhoto?: boolean;
   id: number;
   date: string;
   groupKey?: string;
@@ -256,9 +261,9 @@ export interface EntryResponse {
   trackerAccess?: TrackerAccess;
   labels?: string[];
   isNew?: boolean;             // profile.stats.sessionIds[0] === this session
-  noPhoto?: boolean;           // profile.stats.noPhoto (current)
-  isFirstAiderAvailable?: boolean; // profile.stats.isFirstAider
-  isDofE?: boolean;            // profile.stats.isDofE (DofE · Active)
+  noPhoto?: boolean;
+  isFirstAiderAvailable?: boolean;
+  isDofE?: boolean;
   eventbriteAttendeeId?: string; // present when entry originated from Eventbrite
 }
 
@@ -369,6 +374,8 @@ export interface RecentSignupResponse {
 }
 
 export interface EntryListItemResponse {
+  isFirstAiderAvailable?: boolean;
+  noPhoto?: boolean;
   id: number;
   profileId?: number;
   volunteerName?: string;

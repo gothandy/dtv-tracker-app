@@ -1,6 +1,6 @@
 import { groupByProfile } from '../services/profile-stats';
 import { recordsRepository } from '../services/repositories/records-repository';
-import { recordFlags, hasValidCard } from '../services/record-rules';
+import { entryRecordFlags } from '../services/record-rules';
 import { recordProfileId } from '../services/records';
 import express, { Request, Response, Router } from 'express';
 import { validateEditFields } from '../middleware/validate-edit-fields';
@@ -562,8 +562,6 @@ router.get('/sessions/:group/:date', async (req: Request, res: Response) => {
       const volunteerId = safeParseLookupId(e[PROFILE_LOOKUP]);
       const profile = volunteerId !== undefined ? profileMap.get(volunteerId) : undefined;
       const volunteerRecords = volunteerId === undefined ? [] : recordsByProfile.get(volunteerId) ?? [];
-      const day = spSession.Date.slice(0, 10);
-      const flags = recordFlags(volunteerRecords, day);
       const pStats = JSON.parse(profile?.[PROFILE_STATS] || '{}');
       const isNew = volunteerId !== undefined && Array.isArray(pStats.sessionIds) && pStats.sessionIds[0] === spSession.ID;
       return {
@@ -572,8 +570,7 @@ router.get('/sessions/:group/:date', async (req: Request, res: Response) => {
         volunteerName: e[PROFILE_DISPLAY],
         volunteerSlug: volunteerId !== undefined ? profileSlug(e[PROFILE_DISPLAY], volunteerId) : undefined,
         isGroup: profile?.IsGroup || false,
-        isMember: flags.isMember,
-        cardStatus: hasValidCard(volunteerRecords, day) ? 'Valid' : undefined,
+        ...entryRecordFlags(volunteerRecords, spSession.Date),
         profileWarning: pStats.warnings?.length ? true : undefined,
         count: e.Count || 1,
         hours: parseHours(e.Hours),
@@ -585,9 +582,6 @@ router.get('/sessions/:group/:date', async (req: Request, res: Response) => {
         ...(hasCheckInTier ? { trackerAccess: trackerAccessForProfileUser(profile?.User) } : {}),
         labels: e.Labels,
         isNew: isNew || undefined,
-        noPhoto: flags.noPhoto || undefined,
-        isFirstAiderAvailable: flags.isFirstAider || undefined,
-        isDofE: flags.isDofE || undefined,
         eventbriteAttendeeId: e[ENTRY_EVENTBRITE_ATTENDEE_ID] || undefined
       };
     });

@@ -1,6 +1,6 @@
 import { sampleStates } from '../../types/sample-record-states'
 import { describe, it, expect } from 'vitest'
-import { recordFlags, hasValidCard } from './record-rules'
+import { entryRecordFlags, recordFlags, hasValidCard } from './record-rules'
 
 let id = 0
 const record = (type: string, name: string, date?: string) =>
@@ -60,4 +60,24 @@ it('checks both session boundaries and finds a valid item during a pending renew
   expect(hasValidCard(records, '2026-03-01')).toBe(true)
   expect(hasValidCard(records, '2026-12-31')).toBe(true)
   expect(hasValidCard(records, '2027-01-01')).toBe(false)
+})
+
+it('uses the session day for all entry periods and the latest membership and photo answers', () => {
+  const records = [
+    ...[record('Discount Card', 'Valid'), record('First Aid Certificate', 'Valid'), record('DofE', 'Approve')]
+      .map(r => ({ ...r, Start: '2026-03-01', End: '2026-09-30', Date: '2026-03-01' })),
+    record('Discount Card', 'Accept', '2026-09-01'),
+    record('Charity Membership', 'Accept', '2026-03-01'),
+    record('Charity Membership', 'Remove', '2026-03-01'),
+    record('Photo Consent', 'Accept', '2026-03-01'),
+    record('Photo Consent', 'Decline', '2026-10-01'),
+  ]
+  for (const date of ['2026-03-01', '2026-09-30T00:00:00Z']) {
+    expect(entryRecordFlags(records, date)).toEqual({
+      isMember: false, noPhoto: true, cardStatus: 'Valid', isFirstAiderAvailable: true, isDofE: true,
+    })
+  }
+  for (const date of ['', '2026-02-28', '2026-10-01']) {
+    expect(entryRecordFlags(records, date)).toEqual({ isMember: false, noPhoto: true })
+  }
 })

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { sampleStates } from './sample-record-states'
-import { recordDisplay, stateTypes, statesOfType, dateLabel, type RecordState } from './record-state'
+import { recordDateText, recordDisplay, stateTypes, statesOfType, dateLabel, type RecordState } from './record-state'
 
 const permit: RecordState = { id: 1, type: 'Parking Permit', name: 'Valid', config: { display: {
   beforeEnd: { label: 'Valid until', style: 'Active' },
@@ -34,4 +34,11 @@ describe('stateTypes and statesOfType', () => {
     expect(statesOfType(states, 'Parking Permit').map(s => s.name)).toEqual(['Invite', 'Decline', 'Active'])
     expect(statesOfType(states, 'DofE')).toEqual([])
   })
+})
+
+it('uses the same calendar day on chips, cards and CSV, leaving unknown expiry blank', () => {
+  const date = '2026-03-01T00:00:00Z'
+  expect(recordDateText({ date })).toBe('1 Mar 2026')
+  expect(recordDateText({ date, displayDate: '2027-08-31' })).toBe('31 Aug 2027')
+  expect(recordDateText({ date, displayDate: '' })).toBe('')
 })
