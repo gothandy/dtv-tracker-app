@@ -37,7 +37,6 @@ export const RECORD_STATE        = 'State';        // Records: the State lookup 
 export const STATE_NAME          = 'Name';         // States: the State's name (Title is "{Type} {Name}", for SharePoint's own views; the app reads Name)
 export const STATE_TYPE          = 'RecordType';   // States: the Record Type the State belongs to ("Record Type"; the name Type clashes with SharePoint's built-in DocIcon column)
 export const STATE_CONFIG        = 'Config';
-export const STATE_PREVIOUS      = 'Previous';
 export const RECORD_NOTES        = 'Notes';  // Records: single line of text
 export const ENTRY_CANCELLED             = 'Cancelled';         // Date/time when entry was cancelled; null = active booking
 export const ENTRY_LABELS                = 'Labels';            // Multi-select choice: Regular | CSR | Late | FirstAider | DigLead

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { canChooseState, recordDisplay, stateTypes, statesOfType, dateLabel, type RecordState } from './record-state'
+import { sampleStates } from './sample-record-states'
+import { recordDisplay, stateTypes, statesOfType, dateLabel, type RecordState } from './record-state'
 
 const permit: RecordState = { id: 1, type: 'Parking Permit', name: 'Valid', config: { display: {
   beforeEnd: { label: 'Valid until', style: 'Active' },
@@ -16,12 +17,8 @@ it('uses End inclusively for period labels, never for an ordinary State', () => 
   expect(dateLabel(invited)).toBe('Invited')
 })
 
-it('restricts transitions by the saved name but allows correcting the same State', () => {
-  const submit = { id: 4, type: 'DofE', name: 'Submit', previous: 'Complete' }
-  expect(canChooseState(submit)).toBe(false)
-  expect(canChooseState(submit, 'Approve')).toBe(false)
-  expect(canChooseState(submit, 'Complete')).toBe(true)
-  expect(canChooseState(submit, 'Submit')).toBe(true)
+it('offers all configured outcomes for a Type', () => {
+  expect(statesOfType(sampleStates, 'DofE').map(s => s.name)).toEqual(['Request', 'Approve', 'Complete', 'Submit'])
 })
 
 describe('stateTypes and statesOfType', () => {

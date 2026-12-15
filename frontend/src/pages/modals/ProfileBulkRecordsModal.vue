@@ -36,7 +36,7 @@ import FormRow from '../../components/FormRow.vue'
 import ModalFormInput from '../../components/forms/ModalFormInput.vue'
 import ModalFormSelect from '../../components/forms/ModalFormSelect.vue'
 import { ukToday } from '../../../../types/uk-date'
-import { canChooseState, dateLabel, stateTypes, statesOfType, type RecordState } from '../../../../types/record-state'
+import { dateLabel, stateTypes, statesOfType, type RecordState } from '../../../../types/record-state'
 
 export interface BulkRecordPayload {
   type: string
@@ -66,7 +66,7 @@ const form = reactive({
 })
 
 const types = computed(() => stateTypes(props.states))
-const typeStates = computed(() => statesOfType(props.states, form.type).filter(s => canChooseState(s)))
+const typeStates = computed(() => statesOfType(props.states, form.type))
 const dateTitle = computed(() => dateLabel(typeStates.value.find(s => s.name === form.state)))
 watch(() => form.type, () => { form.state = typeStates.value.length === 1 ? typeStates.value[0].name : '' })
 

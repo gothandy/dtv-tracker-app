@@ -7,7 +7,6 @@ export interface RecordState {
   id: number;
   type: string;
   name: string;
-  previous?: string;
   config?: {
     display?: { stateDate?: Variant; beforeEnd?: Variant; afterEnd?: Variant };
     entryIcon?: { name: string; logic: 'Between' | 'Missing' | 'Current' };
@@ -31,10 +30,6 @@ export function recordDisplay(state: RecordState, end: string | undefined, onDat
     style: variant?.style ? STYLES[variant.style] : undefined,
     displayDate: useEnd ? end || '' : undefined,
   };
-}
-
-export function canChooseState(state: RecordState, saved?: string): boolean {
-  return !state.previous || state.previous === saved || state.name === saved;
 }
 
 /** The Types in the States list, in the order their first State was added (by ID). */

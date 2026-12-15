@@ -67,7 +67,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, useId, watch } from 'vue'
 import type { RecordResponse } from '../../../../types/api-responses'
-import { canChooseState, stateTypes, statesOfType, type RecordState } from '../../../../types/record-state'
+import { stateTypes, statesOfType, type RecordState } from '../../../../types/record-state'
 import { initialDetails, recordFormError, recordFormOptions, subtypeSuggestions, type RecordFormValues, type RecordEditValues, type SubtypeSource } from '../../../../types/record-form'
 import { ukToday } from '../../../../types/uk-date'
 import ModalLayout from '../../components/ModalLayout.vue'
@@ -110,7 +110,7 @@ const form = reactive<RecordFormValues>({
   notes: saved?.notes ?? '',
 })
 const types = computed(() => stateTypes(props.states))
-const available = computed(() => statesOfType(props.states, form.type).filter(s => canChooseState(s, saved?.stateName)))
+const available = computed(() => statesOfType(props.states, form.type))
 const fields = computed(() => recordFormOptions(form.type))
 const suggestions = computed(() => subtypeSuggestions(props.records, form.type))
 const problem = computed(() => recordFormError(form))
