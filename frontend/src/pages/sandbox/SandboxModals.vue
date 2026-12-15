@@ -183,7 +183,9 @@
         @save="onProfileTransferSave"
       />
 
-      <RecordAddModal
+      <SandboxRecordForm
+        :records="exampleRecords"
+        is-current
         v-if="open === 'record-add'"
         :states="mockStates"
         :working="working"
@@ -192,7 +194,9 @@
         @add="onRecordAdd"
       />
 
-      <RecordEditModal
+      <SandboxRecordForm
+        :records="exampleRecords"
+        is-current
         v-if="open === 'record-edit'"
         :record="mockRecord"
         :states="mockStates"
@@ -203,7 +207,9 @@
         @delete="onRecordDelete"
       />
 
-      <RecordEditModal
+      <SandboxRecordForm
+        :records="exampleRecords"
+        is-current
         v-if="open === 'record-edit-records'"
         :record="mockRecord"
         :states="mockStates"
@@ -352,8 +358,7 @@ import ConfirmModal from '../modals/ConfirmModal.vue'
 import GroupEditModal from '../modals/GroupEditModal.vue'
 import ProfileEditModal from '../modals/ProfileEditModal.vue'
 import ProfileTransferModal from '../modals/ProfileTransferModal.vue'
-import RecordAddModal from '../modals/RecordAddModal.vue'
-import RecordEditModal from '../modals/RecordEditModal.vue'
+import SandboxRecordForm from './SandboxRecordForm.vue'
 import { sampleStates as mockStates } from '../../../../types/sample-record-states'
 import ProfileBulkRecordsModal from '../modals/ProfileBulkRecordsModal.vue'
 import GroupAddSessionModal from '../modals/GroupAddSessionModal.vue'
@@ -608,7 +613,9 @@ const mockTransferProfiles: PickerProfile[] = [
   { id: 4, name: 'David Evans', email: 'david@example.com' },
 ]
 
-const mockRecord = { id: 1, type: 'Charity Membership', stateName: 'Invite', label: 'Invited', date: '2026-01-15T00:00:00Z', notes: 'Form sent by email' }
+const mockRecord = { id: 1, type: 'First Aid Certificate', stateName: 'Valid', label: 'Valid until',
+  date: '2024-08-22', start: '2024-08-22', end: '2027-08-22', subtype: 'First Aid at Work', notes: 'Example certificate' }
+const exampleRecords = [mockRecord, { ...mockRecord, id: 2, subtype: 'Outdoor First Aid' }]
 
 const session = { groupKey: 'dhsc', groupName: 'Sheepskull', date: '2026-04-19' }
 const mockEntries: EntryItem[] = [

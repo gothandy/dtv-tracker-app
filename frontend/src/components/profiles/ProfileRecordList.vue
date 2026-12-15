@@ -29,27 +29,29 @@
       />
     </div>
 
-    <RecordAddModal
-      v-if="showAdd"
-      :states="states"
-      :working="workingAdd"
-      :error="addError"
-      @close="showAdd = false"
-      @add="onAdd"
-    />
+    <slot name="forms" :adding="showAdd" :editing="editingRecord" :close="closeForms">
+      <RecordAddModal
+        v-if="showAdd"
+        :states="states"
+        :working="workingAdd"
+        :error="addError"
+        @close="showAdd = false"
+        @add="onAdd"
+      />
 
-    <RecordEditModal
-      v-if="editingRecord"
-      :record="editingRecord"
-      :states="states"
-      :working="workingEdit"
-      :error="editError"
-      :archive-click="showArchive ? () => emit('viewArchive', editingRecord!) : undefined"
-      :is-current="isCurrentRecord(records, editingRecord)"
-      @close="editingRecord = null"
-      @save="onSave"
-      @delete="onDelete"
-    />
+      <RecordEditModal
+        v-if="editingRecord"
+        :record="editingRecord"
+        :states="states"
+        :working="workingEdit"
+        :error="editError"
+        :archive-click="showArchive ? () => emit('viewArchive', editingRecord!) : undefined"
+        :is-current="isCurrentRecord(records, editingRecord)"
+        @close="editingRecord = null"
+        @save="onSave"
+        @delete="onDelete"
+      />
+    </slot>
   </div>
 </template>
 
@@ -91,6 +93,11 @@ const workingAdd = ref(false)
 const workingEdit = ref(false)
 const addError = ref('')
 const editError = ref('')
+
+function closeForms() {
+  showAdd.value = false
+  editingRecord.value = null
+}
 
 function openAdd() {
   showAdd.value = true
