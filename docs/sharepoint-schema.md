@@ -264,7 +264,7 @@ This is a **many-to-many junction table** that creates the relationship between:
 | **Profile** | Profile | Lookup | No | Links to Profiles list (shows Title) |
 | **State** | State | Lookup | No | Lookup to the States list: the Record's Type and State come from here ([#322](https://github.com/gothandy/dtv-tracker-app/issues/322)) |
 | **Date** | Date | Date and Time | No | The date of the record: when it happened, or will (e.g. an expiry); read as a UK date |
-| **Notes** | Notes | Single line of text | No | Free text, 255 characters at most; edited in Edit Record |
+| **Notes** | Notes | Multiple lines of text | No | Plain text with append changes off. Add and Edit allow up to 255 characters and preserve line breaks. |
 | **Modified** | Modified | Date and Time | Auto | Last modified timestamp (read-only) |
 | **Created** | Created | Date and Time | Auto | Creation timestamp (read-only) |
 

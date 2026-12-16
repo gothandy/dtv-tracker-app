@@ -10,6 +10,9 @@ describe('Record form', () => {
     expect(RECORD_TYPE_NAMES.filter(t => recordFormOptions(t).end)).toEqual([
       'Discount Card', 'Parking Permit', 'First Aid Certificate', 'DofE',
     ])
+    expect(recordFormOptions('First Aid Certificate').notes.multiline).toBe(true)
+    expect(recordFormOptions('DofE').notes.multiline).toBe(false)
+    expect(recordFormOptions('Parking Permit').notes.multiline).toBe(false)
     expect(recordFormOptions('Privacy Consent').notes.label).toBe('Notes')
     expect(recordFormOptions('Parking Permit').notes.label).toBe('Vehicle Registration')
     expect(recordFormOptions('Discount Card').subtype).toBeUndefined()

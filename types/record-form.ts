@@ -19,7 +19,7 @@ interface TypeOptions {
   start?: Field
   end?: Field
   subtype?: Field & { choices?: string[] }
-  notes?: Field
+  notes?: Field & { multiline?: boolean }
   periodDefault?: string
 }
 
@@ -33,7 +33,7 @@ export function recordFormOptions(type: string) {
     start: config?.start && { label: 'Start', ...config.start },
     end: config?.end && { label: 'End', ...config.end },
     subtype: config?.subtype && { label: 'Subtype', ...config.subtype },
-    notes: { label: 'Notes', ...config?.notes },
+    notes: { label: 'Notes', multiline: true, ...config?.notes },
     periodDefault: config?.periodDefault,
   }
 }

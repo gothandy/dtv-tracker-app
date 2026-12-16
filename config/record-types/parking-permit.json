@@ -5,6 +5,7 @@
     "required": true
   },
   "notes": {
+    "multiline": false,
     "label": "Vehicle Registration"
   }
 }

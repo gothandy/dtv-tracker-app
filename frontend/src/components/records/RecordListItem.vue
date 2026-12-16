@@ -106,6 +106,7 @@ const shownDate = computed(() => recordDateText(props.record))
 }
 /* Notes wrap onto further lines rather than being cut short */
 .rli-notes {
+  white-space: pre-wrap;
   font-size: 0.85rem;
   color: var(--color-text-muted);
   overflow-wrap: anywhere;
