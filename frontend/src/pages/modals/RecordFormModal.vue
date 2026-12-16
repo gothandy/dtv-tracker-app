@@ -56,7 +56,8 @@
         </template>
       </FormRow>
       <FormRow :title="caption(fields.notes)" full-width>
-        <ModalFormInput v-model="form.notes" :aria-label="fields.notes.label" maxlength="255" autocomplete="off" />
+        <ModalFormTextarea v-if="fields.notes.multiline" v-model="form.notes" :aria-label="fields.notes.label" maxlength="255" :rows="3" />
+        <ModalFormInput v-else v-model="form.notes" :aria-label="fields.notes.label" maxlength="255" autocomplete="off" />
       </FormRow>
     </FormLayout>
   </ModalLayout>
@@ -74,6 +75,7 @@ import ModalLayout from '../../components/ModalLayout.vue'
 import AppButton from '../../components/AppButton.vue'
 import FormLayout from '../../components/FormLayout.vue'
 import FormRow from '../../components/FormRow.vue'
+import ModalFormTextarea from '../../components/forms/ModalFormTextarea.vue'
 import ModalFormInput from '../../components/forms/ModalFormInput.vue'
 import ModalFormSelect from '../../components/forms/ModalFormSelect.vue'
 import ConfirmModal from './ConfirmModal.vue'

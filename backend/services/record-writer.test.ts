@@ -81,6 +81,11 @@ describe('manual Record details', () => {
     expect(recordDetails({ ...certificate, date: 'not-a-day' })).toBe('Invalid Date')
   })
 
+  it('preserves blank lines and plain text in certificate notes', () => {
+    const notes = 'First line, "quoted"\n\nSecond line & <test>'
+    expect(recordDetails({ ...certificate, notes })).toMatchObject({ Notes: notes })
+  })
+
   it('validates partial edits against saved values and supports clearing optional details', () => {
     const saved = { ...record(1, 10, 'Accept'), State: { type: certificate.type, name: certificate.state },
       Start: '2026-12-01', End: '2029-12-01', Subtype: 'Outdoor First Aid' }

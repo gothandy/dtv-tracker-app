@@ -298,6 +298,7 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 - [ ] On success: modal closes, selection cleared, profile list reloads
 
 ### H24c. Records page (admin)
+- [ ] Paste two paragraphs into Notes on a test certificate. Save and reload. Check the blank line appears on the card and in Edit. Download the selected Record and check Notes occupies one CSV cell.
 - [ ] Menu shows **Records** for Admin only; Check In opening `/records` is turned away, and `GET /api/records` returns 403 for Check In and Self-Service
 - [ ] Lists every Record (same total as the Records list in SharePoint), sorted by Type then Profile name; each card: Type with the Profile's name below (and Notes, if any) on the left, State with the Date below on the right; State green for Invited and Accepted, black otherwise
 - [ ] Type and State filters; FY is on the Record's Date: All FY, each FY the Records' Dates fall in, Rolling (the year up to today) and Future (today or later), each only when it would show a Record; Records with no Date only under All FY
