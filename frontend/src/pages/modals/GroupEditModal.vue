@@ -40,8 +40,8 @@ import ModalFormInput from '../../components/forms/ModalFormInput.vue'
 import ModalFormTextarea from '../../components/forms/ModalFormTextarea.vue'
 
 export type EditGroupPayload = {
-  name?: string
-  key: string
+  displayName: string
+  key?: string
   description?: string
   eventbriteSeriesId?: string
 }
@@ -67,8 +67,8 @@ const form = reactive({
 
 function save() {
   emit('save', {
-    name: form.name || undefined,
-    key: form.key,
+    displayName: form.name.trim(),
+    key: form.key === props.group.key ? undefined : form.key,
     description: form.description || undefined,
     eventbriteSeriesId: form.eventbriteSeriesId || undefined,
   })

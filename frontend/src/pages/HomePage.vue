@@ -241,7 +241,7 @@ const hoursRollingYear = computed(() => {
   const total = (daysInCurrentFY / 365) * thisFYHours + (daysInLastFY / 365) * lastFYHours
   return Math.round(total * 10) / 10
 })
-const earnedCard   = computed(() => viewer.user?.profileStats?.cardStatus === 'Accepted')
+const earnedCard   = computed(() => ['Accept', 'Valid'].includes(viewer.user?.profileStats?.cardStatus ?? ''))
 const becameMember = computed(() => viewer.user?.profileStats?.isMember === true)
 const isFirstAider = computed(() => viewer.user?.profileStats?.isFirstAider === true)
 

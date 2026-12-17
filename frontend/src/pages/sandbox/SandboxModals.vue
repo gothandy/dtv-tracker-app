@@ -75,6 +75,10 @@
           <AppButton label="Open" @click="open = 'delete'" />
         </div>
         <div>
+          <h2>Confirm</h2>
+          <AppButton label="Open" @click="open = 'confirm'" />
+        </div>
+        <div>
           <h2>About</h2>
           <AppButton label="Open" @click="open = 'about'" />
         </div>
@@ -179,20 +183,23 @@
         @save="onProfileTransferSave"
       />
 
-      <RecordAddModal
+      <RecordFormModal
+        :records="exampleRecords"
+        is-current
         v-if="open === 'record-add'"
-        :types="mockRecordTypes"
-        :statuses="mockRecordStatuses"
+        :states="mockStates"
         :working="working"
         :error="error"
         @close="closeModal('close')"
         @add="onRecordAdd"
       />
 
-      <RecordEditModal
+      <RecordFormModal
+        :records="exampleRecords"
+        is-current
         v-if="open === 'record-edit'"
         :record="mockRecord"
-        :statuses="mockRecordStatuses"
+        :states="mockStates"
         :working="working"
         :error="error"
         @close="closeModal('close')"
@@ -200,10 +207,12 @@
         @delete="onRecordDelete"
       />
 
-      <RecordEditModal
+      <RecordFormModal
+        :records="exampleRecords"
+        is-current
         v-if="open === 'record-edit-records'"
         :record="mockRecord"
-        :statuses="mockRecordStatuses"
+        :states="mockStates"
         :working="working"
         :error="error"
         title="Alice Example"
@@ -217,7 +226,7 @@
       <ProfileBulkRecordsModal
         v-if="open === 'bulk-records'"
         :count="3"
-        :record-options="{ types: mockRecordTypes, statuses: mockRecordStatuses }"
+        :states="mockStates"
         :working="working"
         :error="error"
         @close="closeModal('close')"
@@ -270,6 +279,17 @@
         :error="error"
         @close="closeModal('close')"
         @save="onAddTags"
+      />
+
+      <ConfirmModal
+        v-if="open === 'confirm'"
+        title="Change State?"
+        body="Update this Record to Accept?"
+        confirm-label="Save"
+        confirm-icon="save"
+        :working="working"
+        @close="closeModal('close')"
+        @confirm="simulate('confirm: Save')"
       />
 
       <DeleteModal
@@ -334,11 +354,12 @@ import EntryAddModal from '../modals/EntryAddModal.vue'
 import EntryUploadPickerModal from '../modals/EntryUploadPickerModal.vue'
 import MediaEditModal from '../modals/MediaEditModal.vue'
 import DeleteModal from '../modals/DeleteModal.vue'
+import ConfirmModal from '../modals/ConfirmModal.vue'
 import GroupEditModal from '../modals/GroupEditModal.vue'
 import ProfileEditModal from '../modals/ProfileEditModal.vue'
 import ProfileTransferModal from '../modals/ProfileTransferModal.vue'
-import RecordAddModal from '../modals/RecordAddModal.vue'
-import RecordEditModal from '../modals/RecordEditModal.vue'
+import RecordFormModal from '../modals/RecordFormModal.vue'
+import { sampleStates as mockStates } from '../../../../types/sample-record-states'
 import ProfileBulkRecordsModal from '../modals/ProfileBulkRecordsModal.vue'
 import GroupAddSessionModal from '../modals/GroupAddSessionModal.vue'
 import GroupAddFromEventbriteModal, { type EventbriteEventOption } from '../modals/GroupAddFromEventbriteModal.vue'
@@ -592,11 +613,9 @@ const mockTransferProfiles: PickerProfile[] = [
   { id: 4, name: 'David Evans', email: 'david@example.com' },
 ]
 
-const mockRecordTypes = [
-  'Privacy Consent', 'Photo Consent', 'Newsletter Consent', 'Charity Membership', 'Discount Card',
-]
-const mockRecordStatuses = ['Accepted', 'Invited', 'Declined', 'Pending']
-const mockRecord = { id: 1, type: 'Charity Membership', status: 'Invited', storedStatus: 'Invited', date: '2026-01-15T00:00:00Z', notes: 'Form sent by email' }
+const mockRecord = { id: 1, type: 'First Aid Certificate', stateName: 'Valid', label: 'Valid until',
+  date: '2024-08-22', start: '2024-08-22', end: '2027-08-22', subtype: 'First Aid at Work', notes: 'Example certificate' }
+const exampleRecords = [mockRecord, { ...mockRecord, id: 2, subtype: 'Outdoor First Aid' }]
 
 const session = { groupKey: 'dhsc', groupName: 'Sheepskull', date: '2026-04-19' }
 const mockEntries: EntryItem[] = [

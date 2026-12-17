@@ -1,4 +1,5 @@
 import express, { Request, Response, Router } from 'express';
+import { validateEditFields } from '../middleware/validate-edit-fields';
 import { groupsRepository } from '../services/repositories/groups-repository';
 import { profilesRepository } from '../services/repositories/profiles-repository';
 import { regularsRepository } from '../services/repositories/regulars-repository';
@@ -83,7 +84,7 @@ router.post('/profiles/:slug/regulars', async (req: Request, res: Response) => {
   }
 });
 
-router.patch('/regulars/:id', async (req: Request, res: Response) => {
+router.patch('/regulars/:id', validateEditFields('accompanyingAdultId'), async (req: Request, res: Response) => {
   try {
     const regularId = parseInt(String(req.params.id), 10);
     if (isNaN(regularId)) {

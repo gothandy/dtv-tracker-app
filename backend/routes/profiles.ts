@@ -1,5 +1,5 @@
-import { aggregateTagHours } from '../services/tag-hours';
 import express, { Request, Response, Router } from 'express';
+import { validateEditFields } from '../middleware/validate-edit-fields';
 import { sharePointClient } from '../services/sharepoint-client';
 import { runProfileStatsRefresh, computeAndSaveProfileStats } from '../services/profile-stats';
 import { groupsRepository } from '../services/repositories/groups-repository';
@@ -24,7 +24,6 @@ import {
   profileIdFromSlug,
   toMatchName,
   parseEmails,
-  extractMetadataTags,
 } from '../services/data-layer';
 import { renderEmail } from '../services/email-renderer';
 import { buildProfileTemplateVars } from '../services/email-vars';
@@ -39,8 +38,7 @@ import {
   ENTRY_CANCELLED,
   ENTRY_LABELS,
   ENTRY_EVENTBRITE_ATTENDEE_ID,
-  PROFILE_STATS,
-  SESSION_METADATA
+  PROFILE_STATS
 } from '../services/field-names';
 import type { ProfileListResponse, ProfileResponse, ProfileDetailResponse, ProfileEntryResponse, ProfileGroupHours } from '../../types/api-responses';
 import { trackerAccessForProfileUser } from '../services/tracker-access';
@@ -48,8 +46,9 @@ import type { ApiResponse, SharePointProfile } from '../../types/sharepoint';
 import { sharePoint } from '../config';
 import { requestOrigin } from '../services/request-origin';
 import { ukToday } from '../../types/uk-date';
-import { buildBadgeLookups, recordProfileId, recordsForProfile, statusOn, toRecordResponse } from '../services/records';
-import { upsertRecord } from '../services/record-writer';
+import { buildBadgeLookups, currentRecords, recordProfileId, recordStateName, recordsForProfile, recordType, toRecordResponse } from '../services/records';
+import { setRecordState } from '../services/record-writer';
+import { entryRecordFlags, recordFlags } from '../services/record-rules';
 import type { RecordTypeName } from '../../types/record-types';
 import { hoursInView, matchesHoursFilter, sessionsInView } from '../../types/hours';
 import { matchesProfileRecordFilter, oneRecordPerType } from '../../types/profile-record-filter';
@@ -146,16 +145,17 @@ router.get('/profiles', async (req: Request, res: Response) => {
       }
     });
 
-    const profileRecordsMap = new Map<number, Array<{ type: string; status: string }>>();
-    for (const r of rawRecords) {
+    // Each Profile's current Record of each Type: the Record filters match on these (#322 §1)
+    const profileRecordsMap = new Map<number, Array<{ type: string; state: string }>>();
+    for (const r of currentRecords(rawRecords)) {
       const pid = recordProfileId(r);
       if (pid === undefined) continue;
       if (!profileRecordsMap.has(pid)) profileRecordsMap.set(pid, []);
-      profileRecordsMap.get(pid)!.push({ type: r.Type || '', status: statusOn(r, todayStr) });
+      profileRecordsMap.get(pid)!.push({ type: recordType(r), state: recordStateName(r) });
     }
     for (const [pid, recs] of profileRecordsMap) profileRecordsMap.set(pid, oneRecordPerType(recs));
 
-    const { memberIds, cardStatusMap } = buildBadgeLookups(rawRecords, todayStr);
+    const { memberIds, cardStatusMap } = buildBadgeLookups(rawRecords);
 
     const profileWarningsMap = new Map<number, Array<{ text: string; url?: string }>>();
     const financialYears = new Set<string>([calculateCurrentFY().key]);
@@ -217,7 +217,7 @@ router.get('/profiles/export', async (req: Request, res: Response) => {
     const typeFilter = req.query.type ? String(req.query.type) : undefined;
     const hoursFilter = req.query.hours ? String(req.query.hours) : undefined;
     const recordTypeFilter = req.query.recordType ? String(req.query.recordType) : undefined;
-    const recordStatusFilter = req.query.recordStatus ? String(req.query.recordStatus) : undefined;
+    const recordStateFilter = req.query.recordState ? String(req.query.recordState) : undefined;
     const profileIdsFilter = req.query.profileIds
       ? new Set(String(req.query.profileIds).split(',').map(Number).filter(n => !isNaN(n) && n > 0))
       : undefined;
@@ -274,12 +274,13 @@ router.get('/profiles/export', async (req: Request, res: Response) => {
     });
 
     // Build records map
-    const profileRecordsMap = new Map<number, Array<{ type: string; status: string }>>();
-    for (const r of rawRecords) {
+    // Each Profile's current Record of each Type: the Record filters match on these (#322 §1)
+    const profileRecordsMap = new Map<number, Array<{ type: string; state: string }>>();
+    for (const r of currentRecords(rawRecords)) {
       const pid = recordProfileId(r);
       if (pid === undefined) continue;
       if (!profileRecordsMap.has(pid)) profileRecordsMap.set(pid, []);
-      profileRecordsMap.get(pid)!.push({ type: r.Type || '', status: statusOn(r, ukToday()) });
+      profileRecordsMap.get(pid)!.push({ type: recordType(r), state: recordStateName(r) });
     }
     for (const [pid, recs] of profileRecordsMap) profileRecordsMap.set(pid, oneRecordPerType(recs));
 
@@ -315,9 +316,9 @@ router.get('/profiles/export', async (req: Request, res: Response) => {
     // Hours filter uses FY-appropriate hours
     if (hoursFilter) profileList = profileList.filter(p => matchesHoursFilter(hoursInView(p, fyParam), hoursFilter));
 
-    // Record filters: the same rule as the Profiles page (Status works with or without a Type)
-    if (recordTypeFilter || recordStatusFilter) {
-      profileList = profileList.filter(p => matchesProfileRecordFilter(p.records, recordTypeFilter ?? '', recordStatusFilter ?? ''));
+    // Record filters: the same rule as the Profiles page (State works with or without a Type)
+    if (recordTypeFilter || recordStateFilter) {
+      profileList = profileList.filter(p => matchesProfileRecordFilter(p.records, recordTypeFilter ?? '', recordStateFilter ?? ''));
     }
 
     // Filter out profiles with no activity unless showing all or explicitly requesting 0h
@@ -478,8 +479,8 @@ router.post('/profiles/:id/consent', async (req: Request, res: Response) => {
     // Privacy Consent is always Accepted (backend enforces this); Photo Consent is the volunteer's choice
     const privacyType: RecordTypeName = 'Privacy Consent';
     const photoType: RecordTypeName = 'Photo Consent';
-    await upsertRecord(existing, { profileId, type: privacyType, status: 'Accepted', date: today }, 'statusAndDate');
-    await upsertRecord(existing, { profileId, type: photoType, status: photoConsent === true ? 'Accepted' : 'Declined', date: today }, 'statusAndDate');
+    await setRecordState(existing, { profileId, type: privacyType, state: 'Accept', date: today }, 'refreshDate');
+    await setRecordState(existing, { profileId, type: photoType, state: photoConsent === true ? 'Accept' : 'Decline', date: today }, 'refreshDate');
 
     computeAndSaveProfileStats(profileId).catch(err =>
       console.error(`[Stats] Failed targeted profile update for profile ${profileId}:`, err)
@@ -667,6 +668,7 @@ router.get('/profiles/:slug', async (req: Request, res: Response) => {
       } catch { /* skip malformed */ }
     }
 
+    const profileRecords = recordsForProfile(rawRecords, spProfile.ID);
     // Build entry responses sorted by date desc
     const entryResponses: ProfileEntryResponse[] = profileEntries
       .map(e => {
@@ -678,6 +680,7 @@ router.get('/profiles/:slug', async (req: Request, res: Response) => {
         const sessionFY = date ? calculateFinancialYear(new Date(date)) : 0;
         return {
           id: e.ID,
+          ...entryRecordFlags(profileRecords, date),
           date,
           groupKey: groupId !== undefined ? groupKeyMap.get(groupId) : undefined,
           groupName: group?.Name || group?.Title,
@@ -698,39 +701,9 @@ router.get('/profiles/:slug', async (req: Request, res: Response) => {
 
     const currentEmails = parseEmails(spProfile.Email);
 
-    // Filter consent records for this profile from the already-fetched batch
-    const profileRecords = recordsForProfile(rawRecords, spProfile.ID);
     const today = ukToday();
-    const badges = buildBadgeLookups(profileRecords, today);
+    const badges = buildBadgeLookups(profileRecords);
     const records = profileRecords.map(r => toRecordResponse(r, today));
-
-    // Wrap opts in to a calendar-year trail summary using the entries already loaded above.
-    const wrapYear = req.query.wrapYear;
-    let wrapTrailHours: ProfileDetailResponse['wrapTrailHours'];
-    if (typeof wrapYear === 'string' && /^\d{4}$/.test(wrapYear)) {
-      const hoursBySession = new Map<number, number>();
-      for (const entry of profileEntries) {
-        if (entry[ENTRY_CANCELLED]) continue;
-        const hours = parseHours(entry.Hours);
-        if (!entry.Checked && hours <= 0) continue;
-        const sessionId = safeParseLookupId(entry[SESSION_LOOKUP]);
-        if (sessionId === undefined) continue;
-        const day = sessionMap.get(sessionId)?.Date?.slice(0, 10);
-        if (!day || !day.startsWith(`${wrapYear}-`) || day > today) continue;
-        hoursBySession.set(sessionId, (hoursBySession.get(sessionId) ?? 0) + hours);
-      }
-      const rawTagHours = new Map<string, number>();
-      for (const [sessionId, hours] of hoursBySession) {
-        const labels = new Set(extractMetadataTags(sessionMap.get(sessionId)?.[SESSION_METADATA])
-          .map(tag => tag.label.trim()).filter(Boolean));
-        for (const label of labels) {
-          rawTagHours.set(label, (rawTagHours.get(label) ?? 0) + hours);
-        }
-      }
-      wrapTrailHours = Array.from(aggregateTagHours(rawTagHours), ([label, hours]) => ({
-        label, hours: Math.round(hours * 10) / 10, depth: label.split(':').length - 1
-      }));
-    }
 
     const isSelfService = req.session.user?.role === 'selfservice';
     const trustedMicrosoft = req.session.user?.role === 'admin' || req.session.user?.role === 'checkin';
@@ -747,13 +720,13 @@ router.get('/profiles/:slug', async (req: Request, res: Response) => {
       // Worked out from Records, as the Profiles list does, not read from the stored Stats
       isMember: badges.memberIds.has(spProfile.ID),
       cardStatus: badges.cardStatusMap.get(spProfile.ID),
+      isDofE: recordFlags(profileRecords, today).isDofE || undefined,
       hoursLastFY: Math.round(calculatedLastFY * 10) / 10,
       hoursThisFY: Math.round(calculatedThisFY * 10) / 10,
       hoursAll: Math.round(calculatedAll * 10) / 10,
       groupHours,
       regularCount: regularsByCrewId.size,
       entries: entryResponses,
-      ...(wrapTrailHours && { wrapTrailHours }),
       records: records.length > 0 ? records : undefined,
       // linkedProfiles and warnings expose other volunteers' data — hidden from self-service
       linkedProfiles: isSelfService ? undefined : (currentEmails.length > 0
@@ -775,7 +748,7 @@ router.get('/profiles/:slug', async (req: Request, res: Response) => {
   }
 });
 
-router.patch('/profiles/:slug', async (req: Request, res: Response) => {
+router.patch('/profiles/:slug', validateEditFields('name', 'emails', 'matchName', 'user', 'isGroup'), async (req: Request, res: Response) => {
   try {
     const slug = String(req.params.slug).toLowerCase();
     const { name, emails, matchName, user, isGroup } = req.body;
@@ -902,21 +875,16 @@ router.post('/profiles/:slug/transfer', async (req: Request, res: Response) => {
       }
     }
 
-    // Transfer records (skip if target already has the same type)
+    // Transfer every Record: a Profile can hold several of a Type, and the latest by Date is current (#322 §1)
     let recordsTransferred = 0;
     const sourceRecords = recordsForProfile(rawRecords, sourceProfile.ID);
-    const targetRecordTypes = new Set(recordsForProfile(rawRecords, targetProfile.ID).map(r => r.Type));
     const recordsListGuid = sharePoint.lists.records;
 
     for (const record of sourceRecords) {
-      if (!targetRecordTypes.has(record.Type)) {
-        await sharePointClient.updateListItem(recordsListGuid, record.ID, {
-          ProfileLookupId: String(targetProfile.ID)
-        });
-        recordsTransferred++;
-      } else {
-        await sharePointClient.deleteListItem(recordsListGuid, record.ID);
-      }
+      await sharePointClient.updateListItem(recordsListGuid, record.ID, {
+        ProfileLookupId: String(targetProfile.ID)
+      });
+      recordsTransferred++;
     }
 
     // Add source primary email to target if requested — non-fatal: transfer already committed above

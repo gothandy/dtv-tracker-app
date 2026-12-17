@@ -112,8 +112,8 @@
         :allow-edit="viewer.can('editRecords')"
         :view-all-to="viewer.can('viewRecords') ? recordsPath({ id: store.profile.id, name: store.profile.name }) : undefined"
         :show-archive="viewer.can('viewRecords')"
-        :types="recordTypes"
-        :statuses="recordStatuses"
+        :states="recordStates"
+        :subtype-sources="subtypeSources"
         ref="recordListRef"
         @add-record="onAddRecord"
         @save-record="onSaveRecord"
@@ -176,8 +176,8 @@
 </template>
 
 <script setup lang="ts">
-import { recordStatus } from '../../../types/record-status'
-import { ukToday } from '../../../types/uk-date'
+import { apiErrorMessage } from '../utils/api-error'
+import type { RecordState } from '../../../types/record-state'
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import DefaultLayout from '../layouts/DefaultLayout.vue'
@@ -192,6 +192,7 @@ import ProfileEntryList from '../components/profiles/ProfileEntryList.vue'
 import ProfileDetailActions from '../components/profiles/ProfileDetailActions.vue'
 import ProfileWarnings from '../components/profiles/ProfileWarnings.vue'
 import ProfileLinkedAccounts from '../components/profiles/ProfileLinkedAccounts.vue'
+import { isCurrentRecord } from '../utils/currentRecord'
 import ProfileRecordList from '../components/profiles/ProfileRecordList.vue'
 import RegularList from '../components/RegularList.vue'
 import EntryListItem from '../components/entries/EntryListItem.vue'
@@ -207,8 +208,7 @@ import { groupPath, profilePath, profilesPath, recordsPath, sessionPath } from '
 import type { ProfileEntryResponse, EntryListItemResponse } from '../../../types/api-responses'
 import type { EditProfilePayload } from './modals/ProfileEditModal.vue'
 import type { TransferProfilePayload } from './modals/ProfileTransferModal.vue'
-import type { AddRecordPayload } from './modals/RecordAddModal.vue'
-import type { SaveRecordPayload } from './modals/RecordEditModal.vue'
+import type { RecordFormValues, RecordEditValues, SubtypeSource } from '../../../types/record-form'
 import type { EntryItem } from '../types/entry'
 import { fetchSessionAdults } from '../utils/fetchSessionAdults'
 import { ACCESS_LABEL_ADMIN, ACCESS_LABEL_CHECK_IN } from '../utils/accessLabels'
@@ -267,8 +267,8 @@ const regularItems = computed<RegularListItem[]>(() =>
     regularId: g.regularId,
   }))
 )
-const recordTypes = ref<string[]>([])
-const recordStatuses = ref<string[]>([])
+const recordStates = ref<RecordState[]>([])
+const subtypeSources = ref<SubtypeSource[]>([])
 
 usePageTitle(computed(() => store.profile?.name ?? 'Profile'))
 const entryListRef = ref<InstanceType<typeof ProfileEntryList> | null>(null)
@@ -285,17 +285,21 @@ const transferProfiles = ref<PickerProfile[]>([])
 
 onMounted(async () => {
   store.fetch(route.params.slug as string)
+  await loadRecordOptions()
+})
+
+async function loadRecordOptions() {
   try {
-    const res = await fetch('/api/profiles/records/options')
+    const res = await fetch('/api/profiles/records/options?subtypes=1')
     if (res.ok) {
       const json = await res.json()
-      recordTypes.value = json.data?.types ?? []
-      recordStatuses.value = json.data?.statuses ?? []
+      recordStates.value = json.data?.states ?? []
+      subtypeSources.value = json.data?.subtypes ?? []
     }
   } catch (e) {
     console.error('[ProfileDetailPage] Failed to load record options', e)
   }
-})
+}
 watch(() => route.params.slug, slug => { if (slug) store.fetch(slug as string) })
 
 watch(
@@ -313,9 +317,10 @@ watch(
   }
 )
 
-const isMember = computed(() =>
-  store.profile?.records?.some(r => r.type === 'Charity Membership' && r.status === 'Accepted') ?? false
-)
+const isMember = computed(() => {
+  const records = store.profile?.records ?? []
+  return records.some(r => r.type === 'Charity Membership' && r.stateName === 'Accept' && isCurrentRecord(records, r))
+})
 
 async function onDeleteProfile() {
   if (!store.profile) return
@@ -398,7 +403,7 @@ async function onTransferProfile(data: TransferProfilePayload) {
   }
 }
 
-async function onAddRecord(payload: AddRecordPayload) {
+async function onAddRecord(payload: RecordFormValues) {
   if (!store.profile) return
   try {
     const res = await fetch(`/api/profiles/${store.profile.id}/records`, {
@@ -406,18 +411,21 @@ async function onAddRecord(payload: AddRecordPayload) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     })
-    if (!res.ok) throw new Error(`Add failed (${res.status})`)
+    if (!res.ok) {
+      recordListRef.value?.onAddError(await apiErrorMessage(res, 'Failed to add — please try again'))
+      return
+    }
     const json = await res.json()
-    const added = { id: json.data.id, type: payload.type, storedStatus: payload.status, date: payload.date }
-    store.profile.records = [...(store.profile.records ?? []), { ...added, status: recordStatus({ status: payload.status }, ukToday()) }]
+    store.profile.records = [...(store.profile.records ?? []), json.data.record]
     recordListRef.value?.onAddSuccess()
+    void loadRecordOptions()
   } catch (e) {
     console.error('[ProfileDetailPage] onAddRecord failed', e)
     recordListRef.value?.onAddError('Failed to add — please try again')
   }
 }
 
-async function onSaveRecord(id: number, payload: SaveRecordPayload) {
+async function onSaveRecord(id: number, payload: RecordEditValues) {
   if (!store.profile) return
   try {
     const res = await fetch(`/api/records/${id}`, {
@@ -425,15 +433,14 @@ async function onSaveRecord(id: number, payload: SaveRecordPayload) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     })
-    if (!res.ok) throw new Error(`Save failed (${res.status})`)
-    const stored = store.profile.records?.find(r => r.id === id)
-    if (stored) {
-      stored.storedStatus = payload.status
-      stored.status = recordStatus({ status: payload.status }, ukToday())
-      stored.date = payload.date
-      stored.notes = payload.notes.trim() || undefined
+    if (!res.ok) {
+      recordListRef.value?.onSaveError(await apiErrorMessage(res, 'Failed to save — please try again'))
+      return
     }
+    const saved = (await res.json()).data?.record
+    if (saved) store.profile.records = store.profile.records?.map(r => r.id === id ? saved : r)
     recordListRef.value?.onSaveSuccess()
+    void loadRecordOptions()
   } catch (e) {
     console.error('[ProfileDetailPage] onSaveRecord failed', e)
     recordListRef.value?.onSaveError('Failed to save — please try again')
@@ -447,6 +454,7 @@ async function onDeleteRecord(id: number) {
     if (!res.ok) throw new Error(`Delete failed (${res.status})`)
     store.profile.records = store.profile.records?.filter(r => r.id !== id)
     recordListRef.value?.onDeleteSuccess()
+    void loadRecordOptions()
   } catch (e) {
     console.error('[ProfileDetailPage] onDeleteRecord failed', e)
     recordListRef.value?.onSaveError('Failed to delete — please try again')
@@ -543,9 +551,12 @@ function mapProfileEntry(e: ProfileEntryResponse): EntryItem {
       name: store.profile?.name ?? 'Unknown',
       slug: store.profile?.slug,
       isMember: isMember.value,
-      cardStatus: store.profile?.cardStatus,
+      cardStatus: e.cardStatus,
       isGroup: store.profile?.isGroup ?? false,
       hasProfileWarning: !!(store.profile?.warnings?.length),
+      isDofE: e.isDofE,
+      noPhoto: e.noPhoto,
+      isFirstAiderAvailable: e.isFirstAiderAvailable,
     },
     session: {
       groupKey: e.groupKey ?? '',
@@ -637,6 +648,9 @@ function mapChildEntryToItem(e: EntryListItemResponse): EntryItem {
       cardStatus: e.cardStatus,
       isGroup: e.isGroup,
       hasProfileWarning: e.hasProfileWarning,
+      isDofE: e.isDofE,
+      noPhoto: e.noPhoto,
+      isFirstAiderAvailable: e.isFirstAiderAvailable,
     },
     session: {
       groupKey: e.groupKey,

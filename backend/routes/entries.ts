@@ -1,4 +1,5 @@
 import express, { Request, Response, Router } from 'express';
+import { validateEditFields } from '../middleware/validate-edit-fields';
 import { groupsRepository } from '../services/repositories/groups-repository';
 import { sessionsRepository } from '../services/repositories/sessions-repository';
 import { entriesRepository } from '../services/repositories/entries-repository';
@@ -22,6 +23,7 @@ import {
   calculateSessionStats
 } from '../services/data-layer';
 import { syncAttendeesForSession } from '../services/eventbrite-sync';
+import { eventbriteScheduleWarning } from '../services/eventbrite-checks';
 import {
   GROUP_LOOKUP, GROUP_DISPLAY,
   SESSION_LOOKUP,
@@ -32,7 +34,7 @@ import {
   ENTRY_EVENTBRITE_ATTENDEE_ID,
   ACCOMPANYING_ADULT_LOOKUP
 } from '../services/field-names';
-import { getAttendees, getCancelledAttendees } from '../services/eventbrite-client';
+import { getAttendees, getCancelledAttendees, getEventConfigCheck, getEventSchedule } from '../services/eventbrite-client';
 import { sendEmail } from '../services/graph-mail';
 import { assertSafeRecipient, UnsafeRecipientError } from '../services/email-safe-list';
 import { appKeyProblemMessage } from '../services/entra-auth-errors';
@@ -40,7 +42,7 @@ import { renderEmail } from '../services/email-renderer';
 import { buildSessionTemplateVars } from '../services/email-vars';
 import { templatesRepository } from '../services/repositories/templates-repository';
 
-import { computeAndSaveProfileStats } from '../services/profile-stats';
+import { computeAndSaveProfileStats, groupByProfile } from '../services/profile-stats';
 import { cancelledChange } from '../services/entry-cancel';
 import { can } from '../../types/permissions';
 import { refreshSessionMediaStats } from '../services/session-stats';
@@ -53,7 +55,8 @@ import { trackerAccessForProfileUser } from '../services/tracker-access';
 import type { ApiResponse } from '../../types/sharepoint';
 import { requestOrigin } from '../services/request-origin';
 import { ukToday, ukYearAgo } from '../../types/uk-date';
-import { isOfType, statusOn } from '../services/records';
+import { recordProfileId } from '../services/records';
+import { entryRecordFlags, recordFlags } from '../services/record-rules';
 
 const router: Router = express.Router();
 
@@ -150,14 +153,16 @@ router.get('/entries/recent', async (req: Request, res: Response) => {
     const cutoff = new Date(Date.now() - hours * 60 * 60 * 1000);
 
     // Fetch both recently created entries and recently cancelled entries in parallel
-    const [rawRecent, rawCancelled, rawSessions, rawGroups, rawProfiles] = await Promise.all([
+    const [rawRecent, rawCancelled, rawSessions, rawGroups, rawProfiles, rawRecords] = await Promise.all([
       entriesRepository.getRecent(cutoff),
       entriesRepository.getRecentlyCancelled(cutoff),
       sessionsRepository.getAll(),
       groupsRepository.getAll(),
       profilesRepository.getAll(),
+      recordsRepository.getAll(),
     ]);
 
+    const recordsByProfile = groupByProfile(rawRecords, recordProfileId);
     const sessionMap = new Map(rawSessions.map(s => [s.ID, s]));
     const groupMap = new Map(rawGroups.map(g => [g.ID, g]));
     const profileMap = new Map(rawProfiles.map((p: any) => [p.ID, p]));
@@ -209,15 +214,12 @@ router.get('/entries/recent', async (req: Request, res: Response) => {
           hours: parseHours(e.Hours),
           count: e.Count || 1,
           isGroup: profile?.IsGroup || false,
-          isMember: profileStats.isMember === true,
-          cardStatus: profileStats.cardStatus ?? undefined,
+          ...entryRecordFlags(vid === undefined ? [] : recordsByProfile.get(vid) ?? [], session.Date),
           hasProfileWarning: profileStats.warnings?.length ? true : undefined,
           accompanyingAdultId: safeParseLookupId(e.AccompanyingAdultLookupId),
           cancelled: e.Cancelled || undefined,
           labels: e.Labels,
           isNew: isNew || undefined,
-          noPhoto: profileStats.noPhoto === true || undefined,
-          isFirstAiderAvailable: profileStats.isFirstAider === true || undefined,
           eventbriteAttendeeId: e[ENTRY_EVENTBRITE_ATTENDEE_ID] || undefined,
         }];
       });
@@ -242,13 +244,15 @@ router.get('/entries', async (req: Request, res: Response) => {
     const todayStr = ukToday();
     const rollingStart = ukYearAgo();
 
-    const [rawEntries, rawSessions, rawGroups, rawProfiles] = await Promise.all([
+    const [rawEntries, rawSessions, rawGroups, rawProfiles, rawRecords] = await Promise.all([
       entriesRepository.getAll(),
       sessionsRepository.getAll(),
       groupsRepository.getAll(),
-      profilesRepository.getAll()
+      profilesRepository.getAll(),
+      recordsRepository.getAll(),
     ]);
 
+    const recordsByProfile = groupByProfile(rawRecords, recordProfileId);
     const sessionMap = new Map(rawSessions.map(s => [s.ID, s]));
     const groupMap = new Map(rawGroups.map(g => [g.ID, g]));
     const profileMap = new Map(rawProfiles.map(p => [p.ID, p]));
@@ -312,8 +316,7 @@ router.get('/entries', async (req: Request, res: Response) => {
           hours: parseHours(e.Hours),
           count: e.Count || 1,
           isGroup: profile?.IsGroup || false,
-          isMember: profileStats.isMember === true,
-          cardStatus: profileStats.cardStatus ?? undefined,
+          ...entryRecordFlags(profileId === undefined ? [] : recordsByProfile.get(profileId) ?? [], session.Date),
           hasProfileWarning: profileStats.warnings?.length ? true : undefined,
           hasAccompanyingAdult: hasAdult,
           accompanyingAdultId: safeParseLookupId(e.AccompanyingAdultLookupId),
@@ -493,7 +496,7 @@ router.get('/entries/:id', async (req: Request, res: Response) => {
       ? await recordsRepository.getByProfile(volunteerId)
       : [];
     const sessionDate = (spSession.Date || '').slice(0, 10);
-    const hasPrivacyConsent = profileRecords.some(r => isOfType(r, 'Privacy Consent') && statusOn(r, sessionDate) === 'Accepted');
+    const { hasPrivacyConsent } = recordFlags(profileRecords, sessionDate);
 
     const vSlug2 = volunteerId !== undefined ? profileSlug(spEntry[PROFILE_DISPLAY], volunteerId) : undefined;
     const data: EntryDetailResponse = {
@@ -525,7 +528,7 @@ router.get('/entries/:id', async (req: Request, res: Response) => {
   }
 });
 
-router.patch('/entries/:id', async (req: Request, res: Response) => {
+router.patch('/entries/:id', validateEditFields('checkedIn', 'count', 'hours', 'notes', 'accompanyingAdultId', 'cancelled', 'labels', 'eventbriteAttendeeId'), async (req: Request, res: Response) => {
   try {
     const entryId = parseInt(String(req.params.id), 10);
     if (isNaN(entryId)) {
@@ -632,7 +635,8 @@ router.patch('/entries/:id', async (req: Request, res: Response) => {
       fields.Count = countNum;
     }
     if (hours !== undefined) {
-      const hoursNum = parseFloat(String(hours));
+      // A blank Hours box (or null) means no hours
+      const hoursNum = hours === '' || hours === null ? 0 : parseFloat(String(hours));
       if (isNaN(hoursNum) || hoursNum < 0) {
         res.status(400).json({ success: false, error: 'Hours must be a non-negative number' });
         return;
@@ -895,6 +899,7 @@ router.post('/sessions/:group/:date/refresh', async (req: Request, res: Response
     let addedFromEventbrite = 0;
     let newProfiles = 0;
     let updatedRecords = 0;
+    const eventbriteWarnings: string[] = [];
 
     const isFutureSession = (spSession.Date || '').slice(0, 10) >= ukToday();
 
@@ -934,10 +939,24 @@ router.post('/sessions/:group/:date/refresh', async (req: Request, res: Response
 
     // Step 2: Sync Eventbrite attendees (if session has an Eventbrite ID)
     if (spSession.EventbriteEventID) {
-      const [attendees, cancelledAttendees] = await Promise.all([
-        getAttendees(spSession.EventbriteEventID),
-        getCancelledAttendees(spSession.EventbriteEventID),
+      const eventId = spSession.EventbriteEventID;
+      const [attendees, cancelledAttendees, config, schedule] = await Promise.all([
+        getAttendees(eventId),
+        getCancelledAttendees(eventId),
+        getEventConfigCheck(eventId, spSession.Title || eventId).catch(() => null),
+        getEventSchedule(eventId).catch(() => null),
       ]);
+      if (config) {
+        if (!config.hasChildTicket) eventbriteWarnings.push('No child ticket was found.');
+        if (!config.hasPrivacyConsentQuestion) eventbriteWarnings.push('The Personal Data Consent question is missing.');
+        if (!config.hasPhotoConsentQuestion) eventbriteWarnings.push('The Photo and Video Consent question is missing.');
+        if (!config.consentQuestionsPerAttendee) eventbriteWarnings.push('No per-attendee consent question was detected.');
+      } else {
+        eventbriteWarnings.push('Eventbrite ticket and question settings could not be checked.');
+      }
+
+      const scheduleWarning = eventbriteScheduleWarning(spSession, schedule?.start?.local, schedule?.end?.local);
+      if (scheduleWarning) eventbriteWarnings.push(scheduleWarning);
       console.log(`[Refresh] Session ${spSession.ID} (${spSession.EventbriteEventID}): ${attendees.length} attendees, ${cancelledAttendees.length} cancelled`);
 
       // Re-fetch so syncAttendeesForSession sees regulars added in Step 1
@@ -975,7 +994,7 @@ router.post('/sessions/:group/:date/refresh', async (req: Request, res: Response
     console.log(`[Refresh] Done: ${addedRegulars} regulars added, ${addedFromEventbrite} eventbrite, ${newProfiles} new profiles, ${updatedRecords} records`);
     res.json({
       success: true,
-      data: { addedRegulars, addedFromEventbrite, newProfiles, updatedRecords }
+      data: { addedRegulars, addedFromEventbrite, newProfiles, updatedRecords, eventbriteWarnings }
     });
   } catch (error: any) {
     console.error('Error refreshing session:', error);

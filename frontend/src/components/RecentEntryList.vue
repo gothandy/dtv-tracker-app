@@ -92,6 +92,7 @@ function mapToEntryItem(e: RecentSignupResponse): EntryItem {
       hasProfileWarning: e.hasProfileWarning,
       noPhoto: e.noPhoto,
       isFirstAiderAvailable: e.isFirstAiderAvailable,
+      isDofE: e.isDofE,
     },
     session: {
       groupKey: e.groupKey,
@@ -187,6 +188,9 @@ function mapEntry(e: RecentSignupResponse): EntryListItemResponse {
     cancelled: e.cancelled,
     isMember: e.isMember,
     cardStatus: e.cardStatus,
+    noPhoto: e.noPhoto,
+    isFirstAiderAvailable: e.isFirstAiderAvailable,
+    isDofE: e.isDofE,
     hasProfileWarning: e.hasProfileWarning,
     labels: e.labels,
     eventbriteAttendeeId: e.eventbriteAttendeeId,

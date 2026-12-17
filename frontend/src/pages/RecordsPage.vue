@@ -6,7 +6,7 @@
       :records="store.records"
       @filtered="filtered = $event"
     />
-    <RecordListActions :records="filtered" :selected="selected" />
+    <RecordListActions :records="filtered" :selected="selected" :allow-export="viewer.can('exportRecords')" />
     <RecordListResults
       :records="filtered"
       :loading="store.loading"
@@ -18,13 +18,15 @@
       @edit-record="onEditRecord"
     />
 
-    <RecordEditModal
+    <RecordFormModal
+      :records="store.records"
       v-if="editingRecord"
       :record="editingRecord"
-      :statuses="statuses"
+      :states="states"
       :title="editingRecord.profileName"
       :profile-click="editingRecord.profileSlug ? () => router.push(profilePath(editingRecord!.profileSlug!)) : undefined"
       :archive-click="editingRecord.profileId !== undefined && viewer.can('viewRecords') ? onViewArchive : undefined"
+      :is-current="isCurrentRecord(store.records, editingRecord)"
       :working="editWorking"
       :error="editError"
       @close="closeEditModal"
@@ -35,19 +37,21 @@
 </template>
 
 <script setup lang="ts">
+import { apiErrorMessage } from '../utils/api-error'
 import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useRecordListStore } from '../stores/recordList'
 import { useViewer } from '../composables/useViewer'
 import type { RecordListItemResponse } from '../../../types/api-responses'
-import { recordStatus } from '../../../types/record-status'
-import { ukToday } from '../../../types/uk-date'
+import type { RecordState } from '../../../types/record-state'
 import DefaultLayout from '../layouts/DefaultLayout.vue'
 import PageHeader from '../components/PageHeader.vue'
 import RecordListFilter from '../components/records/RecordListFilter.vue'
 import RecordListActions from '../components/records/RecordListActions.vue'
 import RecordListResults from '../components/records/RecordListResults.vue'
-import RecordEditModal, { type SaveRecordPayload } from './modals/RecordEditModal.vue'
+import RecordFormModal from './modals/RecordFormModal.vue'
+import type { RecordEditValues } from '../../../types/record-form'
+import { isCurrentRecord } from '../utils/currentRecord'
 import { profilePath, recordsPath } from '../router/index'
 import { pruneSelectionToVisible } from '../utils/listSelection'
 
@@ -57,7 +61,7 @@ const viewer = useViewer()
 
 const selected = ref<number[]>([])
 const filtered = ref<RecordListItemResponse[]>([])
-const statuses = ref<string[]>([])
+const states = ref<RecordState[]>([])
 const editingRecord = ref<RecordListItemResponse | null>(null)
 const editWorking = ref(false)
 const editError = ref<string | undefined>()
@@ -73,7 +77,7 @@ onMounted(async () => {
     const res = await fetch('/api/profiles/records/options')
     if (!res.ok) throw new Error(`Failed to load record options (${res.status})`)
     const json = await res.json()
-    statuses.value = json.data?.statuses ?? []
+    states.value = json.data?.states ?? []
   } catch (e) {
     console.error('[RecordsPage] failed to load record options', e)
   }
@@ -97,7 +101,7 @@ function closeEditModal() {
   editError.value = undefined
 }
 
-async function onSave(payload: SaveRecordPayload) {
+async function onSave(payload: RecordEditValues) {
   if (!editingRecord.value) return
   editWorking.value = true
   editError.value = undefined
@@ -107,14 +111,14 @@ async function onSave(payload: SaveRecordPayload) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     })
-    if (!res.ok) throw new Error(`Save failed (${res.status})`)
-    const stored = store.records.find(r => r.id === editingRecord.value!.id)
-    if (stored) {
-      stored.storedStatus = payload.status
-      stored.status = recordStatus({ status: payload.status }, ukToday())
-      stored.date = payload.date
-      stored.notes = payload.notes.trim() || undefined
+    if (!res.ok) {
+      editError.value = await apiErrorMessage(res, 'Failed to save — please try again')
+      editWorking.value = false
+      return
     }
+    const saved = (await res.json()).data?.record
+    const stored = store.records.find(r => r.id === editingRecord.value!.id)
+    if (saved && stored) Object.assign(stored, { displayDate: undefined, style: undefined, notes: undefined, start: undefined, end: undefined, subtype: undefined }, saved)
     closeEditModal()
   } catch (e) {
     console.error('[RecordsPage] save failed', e)

@@ -29,24 +29,17 @@
       />
     </div>
 
-    <RecordAddModal
-      v-if="showAdd"
-      :types="types"
-      :statuses="statuses"
-      :working="workingAdd"
-      :error="addError"
-      @close="showAdd = false"
+    <RecordFormModal
+      v-if="showAdd || editingRecord"
+      :record="editingRecord ?? undefined"
+      :records="subtypeSources ?? records"
+      :states="states"
+      :working="workingAdd || workingEdit"
+      :error="showAdd ? addError : editError"
+      :archive-click="editingRecord && showArchive ? () => emit('viewArchive', editingRecord!) : undefined"
+      :is-current="!!editingRecord && isCurrentRecord(records, editingRecord)"
+      @close="closeForms"
       @add="onAdd"
-    />
-
-    <RecordEditModal
-      v-if="editingRecord"
-      :record="editingRecord"
-      :statuses="statuses"
-      :working="workingEdit"
-      :error="editError"
-      :archive-click="showArchive ? () => emit('viewArchive', editingRecord!) : undefined"
-      @close="editingRecord = null"
       @save="onSave"
       @delete="onDelete"
     />
@@ -56,12 +49,15 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import type { RecordResponse } from '../../../../types/api-responses'
+import type { RecordState } from '../../../../types/record-state'
 import RecordChip from '../records/RecordChip.vue'
-import RecordAddModal, { type AddRecordPayload } from '../../pages/modals/RecordAddModal.vue'
-import RecordEditModal, { type SaveRecordPayload } from '../../pages/modals/RecordEditModal.vue'
+import { isCurrentRecord } from '../../utils/currentRecord'
+import RecordFormModal from '../../pages/modals/RecordFormModal.vue'
+import type { RecordFormValues, RecordEditValues, SubtypeSource } from '../../../../types/record-form'
 
 const props = withDefaults(defineProps<{
   records: RecordResponse[]
+  subtypeSources?: SubtypeSource[]
   profileId: number
   profileSlug: string
   showConsentLink?: boolean
@@ -70,16 +66,15 @@ const props = withDefaults(defineProps<{
   viewAllTo?: string
   /** Shows View Archive in Edit Record (viewRecords); the page goes there on viewArchive. */
   showArchive?: boolean
-  types?: string[]
-  statuses?: string[]
+  /** The States list, for Add and Edit. */
+  states?: RecordState[]
 }>(), {
-  types: () => [],
-  statuses: () => [],
+  states: () => [],
 })
 
 const emit = defineEmits<{
-  addRecord: [payload: AddRecordPayload]
-  saveRecord: [id: number, payload: SaveRecordPayload]
+  addRecord: [payload: RecordFormValues]
+  saveRecord: [id: number, payload: RecordEditValues]
   deleteRecord: [id: number]
   viewArchive: [record: RecordResponse]
 }>()
@@ -91,6 +86,13 @@ const workingEdit = ref(false)
 const addError = ref('')
 const editError = ref('')
 
+function closeForms() {
+  addError.value = ''
+  editError.value = ''
+  showAdd.value = false
+  editingRecord.value = null
+}
+
 function openAdd() {
   showAdd.value = true
 }
@@ -99,13 +101,13 @@ function openEdit(r: RecordResponse) {
   editingRecord.value = r
 }
 
-function onAdd(payload: AddRecordPayload) {
+function onAdd(payload: RecordFormValues) {
   workingAdd.value = true
   addError.value = ''
   emit('addRecord', payload)
 }
 
-function onSave(payload: SaveRecordPayload) {
+function onSave(payload: RecordEditValues) {
   workingEdit.value = true
   editError.value = ''
   emit('saveRecord', editingRecord.value!.id, payload)

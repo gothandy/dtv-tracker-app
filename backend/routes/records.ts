@@ -1,10 +1,11 @@
 /**
- * Records routes: the Type and Status choices, add, edit, delete and bulk add, and the Tools
- * Records CSV and summary. Every route checks a permission (types/permissions.ts);
+ * Records routes: the States (for Add and Edit), add, edit, delete and bulk add, and the Tools
+ * Records CSV. Every route checks a permission (types/permissions.ts);
  * route-permissions.test.ts fails if one doesn't.
  */
 
 import express, { Request, Response, Router } from 'express';
+import { validateEditFields } from '../middleware/validate-edit-fields';
 import { recordsRepository } from '../services/repositories/records-repository';
 import { profilesRepository } from '../services/repositories/profiles-repository';
 import { sessionsRepository } from '../services/repositories/sessions-repository';
@@ -20,22 +21,17 @@ import {
   parseHours,
   profileSlug,
 } from '../services/data-layer';
-import { PROFILE_LOOKUP, RECORD_STATE, RECORD_STATE_LOOKUP, SESSION_LOOKUP } from '../services/field-names';
+import { PROFILE_LOOKUP, SESSION_LOOKUP } from '../services/field-names';
 import { statesRepository } from '../services/repositories/states-repository';
-import { runRecordsMigration } from '../services/records-migration';
 import { computeAndSaveProfileStats } from '../services/profile-stats';
-import { recordProfileId, statusOn, toRecordResponse } from '../services/records';
-import { createRecord, upsertRecord } from '../services/record-writer';
-import { summariseRecords } from '../services/records-summary';
-import { sharePointClient } from '../services/sharepoint-client';
+import { can } from '../../types/permissions';
+import { currentRecords, findState, recordSubtypeSources, recordProfileId, recordType, toRecordResponse } from '../services/records';
+import { createRecord, recordDetails, setRecordState } from '../services/record-writer';
 import { requirePermission } from '../middleware/require-permission';
-import { sharePoint, environmentName } from '../config';
 import { ukToday } from '../../types/uk-date';
 import type { ApiResponse } from '../../types/sharepoint';
-import type { RecordListItemResponse, RecordListResponse } from '../../types/api-responses';
-
-/** Records Notes is a single line of text, which SharePoint limits to 255 characters. */
-const RECORD_NOTES_MAX_LENGTH = 255;
+import type { RecordListItemResponse, RecordListResponse, RecordResponse } from '../../types/api-responses';
+import { recordDateText, type RecordState } from '../../types/record-state';
 
 const router: Router = express.Router();
 
@@ -46,17 +42,18 @@ router.get('/records', requirePermission('viewRecords'), async (req: Request, re
       profilesRepository.getAll()
     ]);
     const today = ukToday();
-    const profileNames = new Map(rawProfiles.map(p => [p.ID, p.Title]));
+    const profiles = new Map(rawProfiles.map(p => [p.ID, p]));
+    const allowExport = can(req.session.user?.role, 'exportRecords');
 
     const data: RecordListItemResponse[] = rawRecords.map(r => {
       const profileId = recordProfileId(r);
-      const known = profileId !== undefined && profileNames.has(profileId);
-      const name = known ? profileNames.get(profileId!) : undefined;
+      const profile = profileId === undefined ? undefined : profiles.get(profileId);
       return {
         ...toRecordResponse(r, today),
         profileId,
-        profileName: name,
-        profileSlug: known ? profileSlug(name, profileId!) : undefined,
+        profileName: profile?.Title,
+        profileEmail: allowExport ? profile?.Email : undefined,
+        profileSlug: profile ? profileSlug(profile.Title, profile.ID) : undefined,
       };
     });
 
@@ -70,71 +67,89 @@ router.get('/records', requirePermission('viewRecords'), async (req: Request, re
 
 router.get('/profiles/records/options', requirePermission('viewRecordOptions'), async (req: Request, res: Response) => {
   try {
-    const listGuid = sharePoint.lists.records;
-    const [types, statuses] = await Promise.all([
-      sharePointClient.getColumnChoices(listGuid, 'Type'),
-      sharePointClient.getColumnChoices(listGuid, 'Status')
-    ]);
-    res.json({ success: true, data: { types, statuses } });
+    // The States list: Add and Edit offer each Type's States (#322 §3)
+    const states = (await statesRepository.getStates()).slice().sort((a, b) => a.id - b.id);
+    const subtypes = req.query.subtypes === '1' && can(req.session.user?.role, 'editRecords')
+      ? recordSubtypeSources(await recordsRepository.getAll())
+      : undefined;
+    res.json({ success: true, data: { states, subtypes } });
   } catch (error: any) {
     console.error('Error fetching record options:', error);
     res.status(500).json({ success: false, error: 'Failed to fetch record options' });
   }
 });
 
-router.post('/profiles/:id/records', requirePermission('editRecords'), async (req: Request, res: Response) => {
+router.post('/profiles/:id/records', requirePermission('editRecords'), validateEditFields('type', 'state', 'date', 'start', 'end', 'subtype', 'notes'), async (req: Request, res: Response) => {
   try {
     const profileId = parseInt(String(req.params.id), 10);
     if (isNaN(profileId)) {
       res.status(400).json({ success: false, error: 'Invalid profile ID' });
       return;
     }
-    const { type, status, date } = req.body;
-    if (!type || !status) {
-      res.status(400).json({ success: false, error: 'type and status are required' });
+    const { type, state, date } = req.body;
+    if (!type || !state) {
+      res.status(400).json({ success: false, error: 'type and state are required' });
       return;
     }
 
-    const { ID: id } = await createRecord({ profileId, type, status, date: date || new Date().toISOString() });
+    const details = recordDetails(req.body);
+    if (typeof details === 'string') {
+      res.status(400).json({ success: false, error: details });
+      return;
+    }
+    const target = findState(await statesRepository.getStates(), type, state);
+    if (!target) {
+      res.status(400).json({ success: false, error: 'Choose a valid State for this Record Type.' });
+      return;
+    }
+    const created = await createRecord({ profileId, type, state, details, date });
     computeAndSaveProfileStats(profileId).catch(err =>
       console.error(`[Stats] Failed targeted profile update for profile ${profileId}:`, err)
     );
-    res.json({ success: true, data: { id } } as ApiResponse<{ id: number }>);
+    // The Record as the app shows it (its label and style are worked out here, #322 §3)
+    const record = toRecordResponse(created, ukToday());
+    res.json({ success: true, data: { id: created.ID, record } } as ApiResponse<{ id: number; record: RecordResponse }>);
   } catch (error: any) {
     console.error('Error creating record:', error);
     res.status(500).json({ success: false, error: 'Failed to create record', message: error.message });
   }
 });
 
-router.patch('/records/:id', requirePermission('editRecords'), async (req: Request, res: Response) => {
+router.patch('/records/:id', requirePermission('editRecords'), validateEditFields('state', 'date', 'notes', 'subtype', 'start', 'end'), async (req: Request, res: Response) => {
   try {
     const recordId = parseInt(String(req.params.id), 10);
     if (isNaN(recordId)) {
       res.status(400).json({ success: false, error: 'Invalid record ID' });
       return;
     }
-    const { status, date, notes } = req.body;
-    const fields: { Status?: string; Date?: string; Notes?: string } = {};
-    if (typeof status === 'string') fields.Status = status;
-    if (typeof date === 'string') fields.Date = date;
-    if (typeof notes === 'string') {
-      const trimmed = notes.trim();
-      if (trimmed.length > RECORD_NOTES_MAX_LENGTH) {
-        res.status(400).json({ success: false, error: `Notes must be ${RECORD_NOTES_MAX_LENGTH} characters or fewer` });
-        return;
-      }
-      fields.Notes = trimmed;
-    }
-
-    if (Object.keys(fields).length === 0) {
-      res.status(400).json({ success: false, error: 'No valid fields to update' });
-      return;
-    }
-
-    // Look up profile ID from cache before the write clears it
+    const { state, date } = req.body;
+    // Look up the Record (its Profile, and its Type for a new State) before the write clears the cache
     const allRecordsForPatch = await recordsRepository.getAll();
     const recordForPatch = allRecordsForPatch.find(r => r.ID === recordId);
     const patchProfileId = recordForPatch ? recordProfileId(recordForPatch) : undefined;
+    if (!recordForPatch) {
+      res.status(404).json({ success: false, error: 'Record not found' });
+      return;
+    }
+    const fields = recordDetails(req.body, recordForPatch);
+    if (typeof fields === 'string') {
+      res.status(400).json({ success: false, error: fields });
+      return;
+    }
+    if (typeof date === 'string' && date !== recordForPatch.Date) fields.Date = date;
+    let patchState: RecordState | undefined;
+    if (typeof state === 'string') {
+      patchState = findState(await statesRepository.getStates(), recordType(recordForPatch), state);
+      if (!patchState) {
+        res.status(400).json({ success: false, error: 'Choose a valid State for this Record Type.' });
+        return;
+      }
+      fields.StateLookupId = patchState.id;
+    }
+    if (!Object.keys(fields).length) {
+      res.status(400).json({ success: false, error: 'No valid fields to update' });
+      return;
+    }
 
     await recordsRepository.update(recordId, fields);
     if (patchProfileId !== undefined) {
@@ -142,7 +157,11 @@ router.patch('/records/:id', requirePermission('editRecords'), async (req: Reque
         console.error(`[Stats] Failed targeted profile update for profile ${patchProfileId}:`, err)
       );
     }
-    res.json({ success: true } as ApiResponse<void>);
+    // The Record as saved, as the app shows it (label and style worked out here, #322 §3)
+    const record = recordForPatch
+      ? toRecordResponse({ ...recordForPatch, ...fields, State: patchState ?? recordForPatch.State }, ukToday())
+      : undefined;
+    res.json({ success: true, data: { record } } as ApiResponse<{ record?: RecordResponse }>);
   } catch (error: any) {
     console.error('Error updating record:', error);
     res.status(500).json({ success: false, error: 'Failed to update record', message: error.message });
@@ -176,16 +195,20 @@ router.delete('/records/:id', requirePermission('editRecords'), async (req: Requ
 
 router.post('/records/bulk', requirePermission('bulkEditRecords'), async (req: Request, res: Response) => {
   try {
-    const { profileIds, type, status, date } = req.body;
+    const { profileIds, type, state, date } = req.body;
     if (!Array.isArray(profileIds) || profileIds.length === 0) {
       res.status(400).json({ success: false, error: 'profileIds array is required' });
       return;
     }
-    if (!type || !status) {
-      res.status(400).json({ success: false, error: 'type and status are required' });
+    if (!type || !state) {
+      res.status(400).json({ success: false, error: 'type and state are required' });
       return;
     }
 
+    if (!findState(await statesRepository.getStates(), type, state)) {
+      res.status(400).json({ success: false, error: 'Choose a valid State for this Record Type.' });
+      return;
+    }
     const allRecords = await recordsRepository.getAll();
     const recordDate = date || new Date().toISOString();
     let created = 0;
@@ -195,7 +218,7 @@ router.post('/records/bulk', requirePermission('bulkEditRecords'), async (req: R
       const id = parseInt(String(profileId), 10);
       if (isNaN(id)) continue;
 
-      const result = await upsertRecord(allRecords, { profileId: id, type, status, date: recordDate }, 'statusAndDate');
+      const result = await setRecordState(allRecords, { profileId: id, type, state, date: recordDate }, 'refreshDate');
       if (result === 'created') created++;
       else updated++;
     }
@@ -252,22 +275,17 @@ router.get('/records/export', requirePermission('exportRecords'), async (req: Re
     }
 
     // Group records by profile ID
-    const recordsByProfile = new Map<number, Map<string, { status: string; date: string }>>();
+    const recordsByProfile = new Map<number, Map<string, string>>();
     const allTypes = new Set<string>();
     const today = ukToday();
-    for (const r of rawRecords) {
-      const pid = recordProfileId(r);
-      if (pid === undefined || !r.Type) continue;
-      allTypes.add(r.Type);
+    for (const r of currentRecords(rawRecords)) {
+      const pid = recordProfileId(r)!;
+      const type = recordType(r);
+      allTypes.add(type);
       if (!recordsByProfile.has(pid)) recordsByProfile.set(pid, new Map());
-      recordsByProfile.get(pid)!.set(r.Type, { status: statusOn(r, today), date: r.Date || '' });
-    }
-
-    // Format date like "8 Sept 2025"
-    function formatDateShort(dateStr: string): string {
-      if (!dateStr) return '';
-      const d = new Date(dateStr);
-      return d.toLocaleDateString('en-GB', { year: 'numeric', month: 'short', day: 'numeric' });
+      const shown = toRecordResponse(r, today);
+      const date = recordDateText(shown);
+      recordsByProfile.get(pid)!.set(type, date ? shown.label + ' · ' + date : shown.label);
     }
 
     // Sort types alphabetically
@@ -278,7 +296,7 @@ router.get('/records/export', requirePermission('exportRecords'), async (req: Re
     const profileMap = new Map(profiles.map(p => [p.ID, p]));
 
     const csvHeader = ['Name', 'Email', 'Hours Last FY', 'Hours This FY', ...sortedTypes]
-      .map(h => `"${h}"`).join(',');
+      .map(h => '"' + h.replace(/"/g, '""') + '"').join(',');
 
     const csvRows = profileIds
       .map(pid => {
@@ -291,9 +309,7 @@ router.get('/records/export', requirePermission('exportRecords'), async (req: Re
         const thisFY = Math.round(hours.thisFY * 10) / 10;
         const recs = recordsByProfile.get(pid)!;
         const typeCols = sortedTypes.map(t => {
-          const rec = recs.get(t);
-          if (!rec) return '""';
-          const val = rec.date ? `${rec.status} · ${formatDateShort(rec.date)}` : rec.status;
+          const val = recs.get(t) ?? '';
           return `"${val.replace(/"/g, '""')}"`;
         });
         return `"${name}","${email}",${lastFY},${thisFY},${typeCols.join(',')}`;
@@ -304,9 +320,8 @@ router.get('/records/export', requirePermission('exportRecords'), async (req: Re
     csvRows.sort((a, b) => a!.localeCompare(b!));
 
     const csv = [csvHeader, ...csvRows].join('\n');
-    const todayStr = ukToday();
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="${todayStr} DTV Records.csv"`);
+    res.setHeader('Content-Disposition', `attachment; filename="${today} DTV Records.csv"`);
     res.send('\uFEFF' + csv);
   } catch (error: any) {
     console.error('Error exporting records CSV:', error);
@@ -315,79 +330,6 @@ router.get('/records/export', requirePermission('exportRecords'), async (req: Re
       error: 'Failed to export records',
       message: error.message
     });
-  }
-});
-
-// Totals only, no volunteer data: for planning the Records v2 migration (#322).
-router.get('/records/summary', requirePermission('exportRecordsSummary'), async (req: Request, res: Response) => {
-  try {
-    const [records, profiles, recordsColumns] = await Promise.all([
-      recordsRepository.getAll(),
-      profilesRepository.getAll(),
-      sharePointClient.getListColumns(sharePoint.lists.records, { fresh: true })
-    ]);
-
-    // The Records v2 migration check, once the State column exists (#322 §5)
-    const hasStateColumn = recordsColumns.some((c: any) => c.name === RECORD_STATE);
-    const states = hasStateColumn
-      ? {
-          recordStates: await sharePointClient.getListItems(sharePoint.lists.records, `ID,Type,${RECORD_STATE_LOOKUP}`),
-          states: await statesRepository.getAll(),
-        }
-      : undefined;
-
-    const environment = environmentName();
-    const today = ukToday();
-    const summary = summariseRecords({
-      environment,
-      generatedAt: new Date().toISOString(),
-      today,
-      records,
-      profiles,
-      recordsColumns,
-      states
-    });
-
-    res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="${today} DTV Records Summary ${environment}.json"`);
-    res.send(JSON.stringify(summary, null, 2));
-  } catch (error: any) {
-    console.error('Error exporting records summary:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to export records summary',
-      message: error.message
-    });
-  }
-});
-
-// Records v2 migration (#322 §5), from Tools. GET is the dry run (a JSON download); POST with
-// { confirm: 'run' } writes. Temporary: removed in Records v2 PR 1 (#323).
-router.get('/records/migration', requirePermission('migrateRecords'), async (req: Request, res: Response) => {
-  try {
-    const environment = environmentName();
-    const report = await runRecordsMigration({ dryRun: true, environment });
-    res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="${ukToday()} DTV Records Migration Dry Run ${environment}.json"`);
-    res.send(JSON.stringify(report, null, 2));
-  } catch (error: any) {
-    console.error('Error in records migration dry run:', error);
-    res.status(500).json({ success: false, error: 'Records migration dry run failed', message: error.message });
-  }
-});
-
-router.post('/records/migration', requirePermission('migrateRecords'), async (req: Request, res: Response) => {
-  if (req.body?.confirm !== 'run') {
-    res.status(400).json({ success: false, error: 'Send { "confirm": "run" } to run the migration' });
-    return;
-  }
-  try {
-    const report = await runRecordsMigration({ dryRun: false, environment: environmentName() });
-    console.log(`[Records migration] ${report.environment}: ${report.statesToInsert.length} States inserted, ${report.titlesSet} Titles fixed, ${report.recordsSet} Records set, ${report.errors?.length ?? 0} errors`);
-    res.json({ success: true, data: report });
-  } catch (error: any) {
-    console.error('Error running records migration:', error);
-    res.status(500).json({ success: false, error: 'Records migration failed', message: error.message });
   }
 });
 

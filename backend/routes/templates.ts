@@ -1,4 +1,5 @@
 import express, { Request, Response, Router } from 'express';
+import { validateEditFields } from '../middleware/validate-edit-fields';
 import { templatesRepository } from '../services/repositories/templates-repository';
 import { renderEmail } from '../services/email-renderer';
 import { sampleTemplateVars } from '../services/email-vars';
@@ -107,7 +108,7 @@ router.post('/templates', requirePermission('editTemplates'), async (req: Reques
 });
 
 // PATCH /api/templates/:id — change a template's name, subject and context, and its HTML and Text if given.
-router.patch('/templates/:id', requirePermission('editTemplates'), async (req: Request, res: Response) => {
+router.patch('/templates/:id', requirePermission('editTemplates'), validateEditFields('title', 'subject', 'context', 'html', 'text'), async (req: Request, res: Response) => {
   try {
     const id = Number(req.params.id);
     if (!(await templatesRepository.getAll()).some(t => t.ID === id)) {

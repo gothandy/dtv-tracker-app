@@ -46,6 +46,11 @@
               </div>
             </template>
           </div>
+          <div v-if="configScheduleWarnings.length" class="ap-list">
+            <div v-for="warning in configScheduleWarnings" :key="warning.sessionId" class="ap-result ap-error">
+              <strong>{{ warning.title }}</strong> · {{ warning.message }}
+            </div>
+          </div>
         </div>
 
         <!-- Exports -->
@@ -54,18 +59,7 @@
           <div class="ap-actions">
             <AppButton label="FE Hours Download" href="/api/sessions/export" />
             <AppButton label="Records Download" href="/api/records/export" />
-            <AppButton label="Records Summary" href="/api/records/summary" />
           </div>
-        </div>
-
-        <!-- Records v2 migration (#322): temporary, removed in Records v2 PR 1 -->
-        <div v-if="profile.can('migrateRecords')" class="ap-section">
-          <h2 class="ap-title">Records Migration</h2>
-          <div class="ap-actions">
-            <AppButton label="Dry Run" href="/api/records/migration" />
-            <AppButton label="Run Migration" :working="migrationLoading" @click="runMigration" />
-          </div>
-          <div v-if="migrationResult" :class="['ap-result', migrationError && 'ap-error']">{{ migrationResult }}</div>
         </div>
 
         <!-- Stats Cache -->
@@ -153,6 +147,7 @@ const unmatchedLoading  = ref(false)
 const unmatchedItems    = ref<{ date: string; name: string; eventId: string }[] | null>(null)
 const configLoading     = ref(false)
 const configItems       = ref<any[] | null>(null)
+const configScheduleWarnings = ref<{ sessionId: number; title: string; message: string }[]>([])
 
 async function syncSessions() {
   sessionsLoading.value = true
@@ -211,11 +206,13 @@ async function loadUnmatched() {
 async function checkConfig() {
   configLoading.value = true
   configItems.value = null
+  configScheduleWarnings.value = []
   try {
     const res = await fetch('/api/eventbrite/event-config-check')
     const data = await res.json()
     if (!res.ok || !data.success) throw new Error(data.error || 'Check failed')
     configItems.value = data.data
+    configScheduleWarnings.value = data.scheduleWarnings ?? []
   } catch (e: any) {
     console.error('Config check failed:', e)
     configItems.value = []
@@ -362,37 +359,6 @@ async function exportBackup() {
     backupError.value = true
   } finally {
     backupLoading.value = false
-  }
-}
-
-const migrationLoading = ref(false)
-const migrationResult = ref('')
-const migrationError = ref(false)
-
-async function runMigration() {
-  if (!window.confirm('Run the Records migration on this environment?')) return
-  migrationLoading.value = true
-  migrationResult.value = ''
-  migrationError.value = false
-  try {
-    const res = await fetch('/api/records/migration', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ confirm: 'run' }),
-    })
-    const data = await res.json()
-    if (!res.ok || !data.success) throw new Error(data.message || data.error || 'Migration failed')
-    const r = data.data
-    const failed = r.errors?.length ?? 0
-    migrationResult.value = `${r.statesToInsert.length} States added, ${r.titlesSet} Titles fixed, ${r.recordsSet} Records set, ${r.alreadySet} already set, ${r.missingTypeOrStatus.length} with no Type or Status`
-      + (failed ? `, ${failed} failed: ${r.errors.slice(0, 3).join('; ')}` : '')
-    migrationError.value = failed > 0
-  } catch (e: any) {
-    console.error('[AdminPage] runMigration failed', e)
-    migrationResult.value = e.message || 'Migration failed'
-    migrationError.value = true
-  } finally {
-    migrationLoading.value = false
   }
 }
 
