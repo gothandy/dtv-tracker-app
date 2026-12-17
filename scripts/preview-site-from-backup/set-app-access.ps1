@@ -7,8 +7,8 @@
     can reach the copy, and the slot's registration may still reach the live site.
     This script sorts that out. For the slot 'Preview':
 
-      1. DTV Tracker (Preview) gets 'write' on /sites/tracker-preview2.
-      2. Every other app is removed from /sites/tracker-preview2 (e.g. Production).
+      1. DTV Tracker (Preview) gets 'write' on /sites/tracker-preview3.
+      2. Every other app is removed from /sites/tracker-preview3 (e.g. Production).
       3. DTV Tracker (Preview) is removed from the live site, /sites/tracker.
 
     It shows what it will do and asks before changing anything, then lists the apps
@@ -44,7 +44,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $LiveSiteUrl = 'https://dtvolunteers.sharepoint.com/sites/tracker'
-$siteSuffix = if ($Slot -eq 'Preview') { 'preview2' } else { $Slot.ToLower() }
+$siteSuffix = if ($Slot -eq 'Preview') { 'preview3' } else { $Slot.ToLower() }
 $SlotSiteUrl = "https://dtvolunteers.sharepoint.com/sites/tracker-$siteSuffix"
 
 Connect-MgGraph -Scopes 'Sites.FullControl.All', 'Application.Read.All' -NoWelcome

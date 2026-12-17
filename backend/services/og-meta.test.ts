@@ -34,10 +34,10 @@ describe('og-meta', () => {
       expect(siteName()).toBe('DTV Tracker');
     });
 
-    it("adds the slot on a slot's site", () => {
-      vi.stubEnv('TRACKER_SHAREPOINT_SITE_URL', 'https://dtvolunteers.sharepoint.com/sites/tracker-preview2/');
-      expect(siteName()).toBe('DTV Tracker (Preview2)');
-      expect(pageTitle('Home')).toBe('Home | DTV Tracker (Preview2)');
+    it.each(['Preview2', 'Preview3'])('adds the slot on the %s site', slot => {
+      vi.stubEnv('TRACKER_SHAREPOINT_SITE_URL', 'https://dtvolunteers.sharepoint.com/sites/tracker-' + slot.toLowerCase() + '/');
+      expect(siteName()).toBe('DTV Tracker (' + slot + ')');
+      expect(pageTitle('Home')).toBe('Home | DTV Tracker (' + slot + ')');
     });
   });
 
