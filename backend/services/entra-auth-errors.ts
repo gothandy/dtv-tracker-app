@@ -9,7 +9,7 @@ export const ENTRA_SECRET_UPDATE_MESSAGE = 'Entra ID secret needs updating, see 
  */
 export function appDisabledMessage(): string {
   const environment = environmentName();
-  const registration = environment === 'Preview2' ? 'Preview' : environment;
+  const registration = /^Preview\d+$/.test(environment) ? 'Preview' : environment;
   // Slots are switched off every night; production only ever by hand.
   const why = environment === 'Production' ? '' : 'This happens each night as an extra security precaution. ';
   return `DTV Tracker (${registration}) is not enabled for users to sign-in. ${why}` +
