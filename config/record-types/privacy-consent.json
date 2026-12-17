@@ -1,3 +1,7 @@
 {
-  "name": "Privacy Consent"
+  "name": "Privacy Consent",
+  "notes": {
+    "multiline": false,
+    "label": "Email"
+  }
 }

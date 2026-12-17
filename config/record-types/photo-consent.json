@@ -1,3 +1,7 @@
 {
-  "name": "Photo Consent"
+  "name": "Photo Consent",
+  "notes": {
+    "multiline": false,
+    "label": "Email"
+  }
 }

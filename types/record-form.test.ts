@@ -13,7 +13,10 @@ describe('Record form', () => {
     expect(recordFormOptions('First Aid Certificate').notes.multiline).toBe(true)
     expect(recordFormOptions('DofE').notes.multiline).toBe(false)
     expect(recordFormOptions('Parking Permit').notes.multiline).toBe(false)
-    expect(recordFormOptions('Privacy Consent').notes.label).toBe('Notes')
+    expect(recordFormOptions('Newsletter Consent').notes.label).toBe('Notes')
+    for (const type of ['Privacy Consent', 'Photo Consent'] as const) {
+      expect(recordFormOptions(type).notes).toMatchObject({ label: 'Email', multiline: false })
+    }
     expect(recordFormOptions('Parking Permit').notes.label).toBe('Vehicle Registration')
     expect(recordFormOptions('Discount Card').subtype).toBeUndefined()
     expect(recordFormError({ ...certificate, type: 'Discount Card', state: 'Invite' })).toBe('End is required.')
