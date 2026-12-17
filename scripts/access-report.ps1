@@ -131,6 +131,7 @@ $Identities = @(
 $Sites = [ordered]@{
     'https://dtvolunteers.sharepoint.com/sites/tracker'         = @{ App = 'DTV Tracker (Production)'; Role = 'write' }
     'https://dtvolunteers.sharepoint.com/sites/tracker-preview2' = @{ App = 'DTV Tracker (Preview)'; Role = 'write' }
+    'https://dtvolunteers.sharepoint.com/sites/tracker-preview3' = @{ App = 'DTV Tracker (Preview)'; Role = 'write' }
 }
 
 # Shared mailboxes (sign-in should be blocked), and slot mailboxes with their mail flow rule.
