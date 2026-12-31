@@ -22,7 +22,7 @@ If Alex instead confirms on 6 May using a different address or accepting revised
 
 Bea is invited on 3 December, accepts on 5 December and leaves on 12 December. The same membership item moves from Invite to Accept to Remove. The member icon appears on acceptance and clears on removal. The summary after removal shows Removed. A new invitation in February is another item. Bea is still not a member until she accepts it.
 
-Suppose an Admin enters 4 December by mistake and corrects it to 5 December while Bea is a member. Tracker updates the same Record and appends an Accept entry dated 5 December with Source `Edit`. The original audit entry still says 4 December. Tracker uses 5 December from the Record even if neither audit entry is available.
+Suppose an Admin records Bea's acceptance in Tracker as 4 December by mistake and corrects it to 5 December while Bea is a member. Tracker updates the same Record and appends an Accept entry dated 5 December. Both entries show Source `Tracker`. The audit rows alone cannot tell us whether Bea confirmed again or an Admin corrected the date. Tracker uses 5 December from the Record even if neither audit entry is available.
 
 ## First Aid
 
