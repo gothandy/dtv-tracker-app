@@ -119,7 +119,7 @@ All pages are Vue 3 SPA routes defined in [frontend/src/router/index.ts](fronten
 - Profiles listing with FY filter, sort, group filter, search, advanced filters (including warnings filter), bulk records, CSV download ([ProfileListPage.vue](frontend/src/pages/ProfileListPage.vue))
 - Profile detail with FY stats, FY bar chart, group hours, entries, records ([ProfileDetailPage.vue](frontend/src/pages/ProfileDetailPage.vue))
 - Entries page (admin-only): all entries with notes/adult filters, checkbox selection, edit modal ([EntriesPage.vue](frontend/src/pages/EntriesPage.vue))
-- [Records](docs/features/records.md) is the design reference for item identity, State changes, date rules and the deferred Decisions audit. Read it before changing a Record writer or using an older issue as a requirement. The [Records page](frontend/src/pages/RecordsPage.vue) supports filters, selection, editing and CSV download for Admins.
+- [Records](docs/features/records.md) is the design reference for item identity, State changes, date rules and the SharePoint-only Decisions audit. Read it before changing a Record writer or using an older issue as a requirement. The [Records page](frontend/src/pages/RecordsPage.vue) supports filters, selection, editing and CSV download for Admins.
 - Unified sign-in page: verification code (self-service) + Microsoft (trusted) ([LoginPage.vue](frontend/src/pages/LoginPage.vue))
 - Volunteer media upload page ([UploadPage.vue](frontend/src/pages/UploadPage.vue))
 - Consent collection page at `/profiles/:slug/consent` ([ConsentPage.vue](frontend/src/pages/ConsentPage.vue))

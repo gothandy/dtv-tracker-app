@@ -259,11 +259,11 @@ Each row in `Lists/Records` represents one item belonging to a Profile. See [Rec
 | Title | Single line of text | Built-in SharePoint label |
 | Profile | Lookup to Profiles | Volunteer who owns this item. Graph field `ProfileLookupId` |
 | State | Lookup to States | Current State and its Type. Graph field `StateLookupId` |
-| Date | Date and Time | Effective date of the saved State, read as a UK calendar date |
-| Start | Date only | First applicable day, when known and relevant |
-| End | Date only | Last applicable day, inclusive, for items with a period |
-| Subtype | Single line of text | Optional classification such as a certificate name or DofE level |
-| Notes | Multiple lines of text | Plain text, append changes off. The form allows up to 255 characters |
+| Date | Date and Time | Date of the decision establishing or reconfirming the saved State, read as a UK calendar date |
+| Start | Date only | First applicable day where known. First acceptance for a consent agreement |
+| End | Date only | Last valid day for expiry-based items. Withdrawal date for consent |
+| Subtype | Single line of text | Classification such as certificate name or DofE level. Terms version for Privacy and Photo Consent |
+| Notes | Multiple lines of text | Plain text, append changes off. Up to 255 characters in the form. Privacy and Photo Consent use a single-line Email control for the submission address |
 | Created, Modified | System timestamps | When SharePoint created and last changed the row |
 
 A Profile may have several items of one Type. State, Date, Start and End describe different facts. The Type comes from the State lookup. Date remains part of the model even for an item with both period dates.
@@ -281,7 +281,20 @@ Tracker resolves `Lists/States` at startup. Maintain one definition per **Record
 
 The [reference definitions](features/records/states.json) show Config as an object. Store that object as JSON text in the SharePoint field. Use the target site's lookup IDs. A display change at expiry does not create another State or modify the Record.
 
-The proposed Decisions audit is independent of these two lists. It is deferred and is not a dependency for Tracker views.
+---
+
+## 6c. Decisions List
+
+Target schema for `Lists/Decisions`. Each genuine decision adds one audit entry linked to the item it concerns. Staff investigate directly in SharePoint. [Records and States](features/records.md#decisions-and-audit) remain sufficient for ordinary Tracker views.
+
+| Field | SharePoint type | Meaning |
+| --- | --- | --- |
+| Record | Lookup to Records | Required. The item to which this decision applies |
+| State | Lookup to States | Required. State chosen when the decision was taken, independent of later edits to the Record |
+| Date | Date and Time | Required. When the decision was taken, which may precede SharePoint Created |
+| Source | Single line of text | Optional. Eventbrite or Tracker only when explicit. Leave blank for manual entries and unknown origins |
+
+Use the linked Record for Terms and Email. SharePoint supplies Created and Created By automatically. Neither identifies the submission source. A stable reference is needed for safe Eventbrite retries. The storage of that reference is still open.
 
 ---
 
@@ -353,6 +366,7 @@ Each context's variables are listed, with descriptions, in `TEMPLATE_VARIABLES` 
 5. **Groups → Regulars**: One group can have many regular volunteers
 6. **Profiles → Records** — one volunteer can have many items.
 7. **States → Records** — one State definition can describe many items.
+8. **Records → Decisions** — one item can have many decisions, each with its own State lookup.
 
 ---
 

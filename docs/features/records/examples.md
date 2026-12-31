@@ -4,9 +4,19 @@ These examples use fictional volunteers and UK calendar dates. Apply the [Record
 
 ## Consent
 
-Alex accepts Photo Consent on 3 December, declines on 10 December and accepts on 12 December. The Profile chip after the last answer shows **Photo Consent · Accepted · 12 December**. Between the second and third answers, the media warning applies even to a session held on 5 December. The separate Privacy answer keeps its own date.
+Alex first accepts Photo Consent on 1 January and confirms it again on 6 May. Both answers concern the same email and terms. Each line below shows the result immediately after processing that event. The Privacy answer is handled separately.
 
-An earlier booking showing acceptance is evidence about that booking. Importing it again is not another decision by Alex. The policy for resolving older or conflicting answers is open. Earlier decisions belong in the proposed audit history. Displaying the current answer does not require that history.
+| Event | Record ID | State | Date | Start | End | New Decision and Source |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 Jan · Eventbrite signup | 101 | Accept | 1 Jan | 1 Jan | — | Accept · Eventbrite |
+| 6 May · Tracker form | 101 | Accept | 6 May | 1 Jan | — | Accept · Tracker |
+| 7 May · same January ticket fetched again | 101 | Accept | 6 May | 1 Jan | — | None |
+| 8 May · staff record a withdrawal reported separately | 101 | Decline | 8 May | 1 Jan | 8 May | Decline · blank |
+| 10 May · new Eventbrite booking with acceptance | 102 | Accept | 10 May | 10 May | — | Accept · Eventbrite |
+
+After 6 May, the Record alone shows both the first and latest acceptance. After withdrawal, the same Record shows when consent began and ended. The three Decisions linked to 101 still show the intervening confirmation on 6 May. The media warning applies immediately on withdrawal, including on earlier sessions. Reacceptance leaves 101 closed.
+
+If Alex instead confirms on 6 May using a different address or accepting revised terms, save a new agreement with that submission's Email and Terms. Editing Alex's Profile address alone has no effect on the January agreement.
 
 ## Charity Membership
 

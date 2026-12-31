@@ -10,7 +10,7 @@ The charity must be able to read the facts in SharePoint and reproduce the ordin
 | --- | --- |
 | Which item does this volunteer hold, and what is its current State? | **Records** holds one row per item. The ID stays with it for its lifetime. |
 | What does this State mean for this Type? | **States** defines the Type, State name, display wording, style and entry icon rule. Many Records can use the same State. |
-| What decisions led to this result? | **Decisions** is the proposed audit history linked to a Record. Implementation is deferred. |
+| What decisions led to this result? | **Decisions** holds the audit trail in SharePoint. Each decision links to one Record. |
 
 A certificate that expires on 31 March still has the saved State **Valid** on 1 April. Tracker displays **Expired** because the date has passed. No one made a new decision overnight.
 
@@ -18,7 +18,8 @@ A certificate that expires on 31 March still has the saved State **Valid** on 1 
 
 | Record Type | Keep the same Record | Add a Record |
 | --- | --- | --- |
-| Privacy Consent, Photo Consent, Newsletter Consent, Facebook Group | Record the current answer for that Profile and Type. A change of answer updates that item. | First item for that Type. See [consent](#consent) for unresolved cases. |
+| Privacy Consent, Photo Consent | [Refresh or close the agreement](#consent) for the same email and terms | First acceptance, acceptance after closure or acceptance with a different email or terms version |
+| Newsletter Consent, Facebook Group | Record the current answer for that Profile and Type | First item for that Type |
 | Charity Membership | Invitation, response and removal within one membership period | A new period, including a fresh invitation after removal |
 | First Aid Certificate | Correct the qualification or dates on this certificate | A different or renewed certificate |
 | Discount Card, Parking Permit | Invitation, acceptance and issue for one cycle | The next card or permit, even if the previous one is still valid |
@@ -30,8 +31,8 @@ A certificate that expires on 31 March still has the saved State **Valid** on 1 
 ## How to read a row
 
 - **Profile** identifies the volunteer. **State** points to a States row. Follow that lookup for the Type and the saved action name, such as Accept or Submit.
-- **Date** is when the saved State took effect. Offer today for a new action and allow an override. Show the saved date for a correction. SharePoint Created and Modified describe data entry.
-- **Start** and **End** describe the item's applicable period, where relevant. End is the last valid day. When both are known, Start must be on or before End. Expiry belongs in End.
+- **Date** always records when the decision establishing or reconfirming the current State was taken. Offer today for a new action and allow an override. Show the saved date for a correction. SharePoint Created and Modified describe data entry.
+- **Start** and **End** describe the item's applicable period. Where both are known, Start must be on or before End. For expiry-based items, End is the last valid day. For consent, End records withdrawal, and the current State determines permission.
 - **Subtype** holds a classification such as a certificate name or DofE level. A free-text field can suggest values already used for that Type. DofE offers Bronze, Silver and Gold.
 - **Notes** holds details specific to this item, such as a vehicle registration, pass reference or eDofE ID. Labels can vary by Type.
 
@@ -61,14 +62,46 @@ See [worked examples](records/examples.md) for renewals, date boundaries and cha
 
 ## Consent
 
-Privacy and Photo are separate answers, even when collected together. Tracker requires Privacy acceptance on its consent form. Newsletter and Facebook Group are separate choices. The configured Privacy and Photo States are **Accept** and **Decline**. There is no separate Withdraw State in that configuration.
+**One Record represents a continuous agreement for one Profile, consent Type, email address and version of the terms.** Privacy and Photo are separate answers even on the same form. Tracker requires Privacy acceptance on its consent form. These period rules apply to Privacy and Photo. Newsletter and Facebook Group remain separate choices.
 
-The design keeps one current answer per Profile and consent Type. The consent configuration uses Date for the answer and defines no Start or End dates. A genuine new decision and a correction have different meanings for audit. Re-reading a booking supplies no new evidence that the volunteer reconfirmed. Eventbrite supplies the attendee or booking reference, signup date when available and answers actually given. Tracker decides how those facts affect the current answer.
+### Accept, refresh and close
 
-**Still open** — how to handle revised wording requiring fresh consent, a change of the email associated with consent, withdrawal and later re-consent, and older or repeated answers from different sources. In particular, the design does not settle when to start a separate consent period, which email to retain, or whether an unchanged confirmation refreshes Date. A change to a Profile email alone is no evidence of fresh consent. Do not infer an agreed withdrawal date rule from certificate expiry rules.
+| What happened | Record | Decision |
+| --- | --- | --- |
+| First acceptance | Create an Accept Record. Set Start and Date to the acceptance date. Leave End blank. | Accept |
+| Fresh acceptance with the same email and terms while open | Keep the ID. Update only Date to the confirmation date. Preserve Start, End, State, Subtype and Notes. | Accept, even if another confirmation already occurred that day |
+| Withdrawal | Close the Record. Set State to Decline and set both Date and End to the withdrawal date. Preserve Start, Subtype and Notes. | Decline |
+| Acceptance after closure | Create a new Accept Record with its own Start and Date. Keep the closed Record intact. | Accept on the new Record |
+| Fresh acceptance using a different email or revised terms | Start a separate agreement. Preserve the previous agreement's evidence. | Accept on the new Record |
+| The same submission is processed again | Leave every field unchanged. | None |
+
+A closed agreement stays closed except for authorised corrections. A first decline has no acceptance date. Never invent a Start. For a missing answer, there is no decision to save. Use the configured **Decline** State for withdrawal. A later withdrawal replaces Date on the Record, so consult Decisions for the previous confirmation dates.
+
+Changing a Profile email or publishing revised wording cannot by itself establish a new consent. A change of terms that requires fresh agreement needs an actual response. Do not label the previous agreement as withdrawn solely because a different agreement was accepted. How to mark supersession without an explicit withdrawal remains to be settled.
+
+### Terms and Email
+
+| Form label | Record field | Meaning |
+| --- | --- | --- |
+| Terms | Subtype | Version of the wording accepted or declined. Start with the choice `v1.0`. Retain the wording for each version and keep earlier choices readable. |
+| Email | Notes | The email used for that submission, displayed as a single line. Keep it with the agreement even when Profile addresses change. |
+
+These are Record Type form overrides. State labels and icons remain in States. No extra Terms or Email columns are required. The Records CSV's Email column is the Profile email. The consent snapshot is in Notes.
+
+For self-service, use the verified sign-in email. For staff collecting consent, use the selected Profile address and require a choice when there are several. For Eventbrite, use the address associated with the consent submission. If the evidence cannot distinguish the booking contact from the attendee, flag the ambiguity. Avoid guessing an address, version or date from current values.
+
+### Eventbrite submissions
+
+Tracker applies the same consent rules to imports and the Tracker form. Eventbrite supplies the actual answers, submission reference and date where available. A fresh booking can reconfirm consent. A repeated fetch cannot. Match each answer independently, so a retry can recover one missing answer without replaying its partner.
+
+Identify the submission independently of its date, email and answer. The attendee ID and question ID are a candidate source reference. The exact storage and handling of a changed answer under the same reference remain open. Never advance Date to the time of a sync. An older answer must never displace a later decision, reopen a closed agreement or change its email or terms. Flag conflicting evidence for review when the sequence or agreement cannot be established.
 
 ## Decisions and audit
 
-The proposed audit entry links to the Record and captures the State, decision date and applicable notes. The design distinguishes an actual decision from correcting a mistake. Whether to copy Start and End into the audit entry is open.
+**Decisions is a SharePoint-only audit list for all Record Types.** Tracker writes it through the shared save path. Authorised staff consult it directly in SharePoint for investigations. There is no separate Tracker history screen. Ordinary forms, chips, icons, exports and homepage summaries work from Records and States alone.
 
-If implemented, the shared save path should keep a successfully saved Record usable when an audit write fails and make the missing entry identifiable for retry. A retry must not repeat the Record change. Forms, chips, icons, exports and homepage summaries must work from Records and States alone. Until audit is implemented, those two lists alone cannot reconstruct every previous answer or date.
+Log one entry per genuine decision, including each fresh confirmation. Link the Record and the State chosen at that time, and store the date the decision was taken. Use the same date for the Record's current Date when applying that decision. Corrections, automatic expiry display changes and sync retries do not represent fresh volunteer decisions.
+
+**Source** is optional. Write `Eventbrite` for an identified Eventbrite submission or `Tracker` for the Tracker consent form. Leave Source blank for manual entries and unknown origins. Never infer it from an email, user account or import job. Terms and Email stay on the linked agreement. See the [Decisions columns](../sharepoint-schema.md#6c-decisions-list).
+
+If saving a Record succeeds and logging its Decision fails, retain the saved Record and surface the missing entry for targeted retry. Retrying must neither repeat the Record change nor duplicate the Decision. Historical entries require actual evidence. The existence of a Record alone cannot establish a full decision history.
