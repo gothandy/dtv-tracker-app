@@ -285,16 +285,16 @@ The [reference definitions](features/records/states.json) show Config as an obje
 
 ## 6c. Decisions List
 
-Target schema for `Lists/Decisions`. Each genuine decision adds one audit entry linked to the item it concerns. Staff investigate directly in SharePoint. [Records and States](features/records.md#decisions-and-audit) remain sufficient for ordinary Tracker views.
+Target schema for `Lists/Decisions`. **Audit only.** Tracker appends an entry for each new Record, reconfirmation, State change or correction. Staff investigate directly in SharePoint. Tracker derives the item's facts from [Records and States](features/records.md#decisions-and-audit) alone. It never uses Decisions to determine what to display, save or import.
 
 | Field | SharePoint type | Meaning |
 | --- | --- | --- |
 | Record | Lookup to Records | Required. The item to which this decision applies |
-| State | Lookup to States | Required. State chosen when the decision was taken, independent of later edits to the Record |
-| Date | Date and Time | Required. When the decision was taken, which may precede SharePoint Created |
-| Source | Single line of text | Optional. Eventbrite or Tracker only when explicit. Leave blank for manual entries and unknown origins |
+| State | Lookup to States | Required. The Record's State after this save |
+| Date | Date and Time | Required. The Record's decision Date after this save, which may precede SharePoint Created |
+| Source | Single line of text | Tracker supplies `Tracker` for decisions made in the app, `Eventbrite` for imported answers or `Edit` for corrections. Direct SharePoint entries can leave this blank |
 
-Use the linked Record for Terms and Email. SharePoint supplies Created and Created By automatically. Neither identifies the submission source. A stable reference is needed for safe Eventbrite retries. The storage of that reference is still open.
+Use the linked Record for Terms and Email. SharePoint supplies Created and Created By automatically. Neither identifies the submission source. Keep Eventbrite retry information outside this list.
 
 ---
 

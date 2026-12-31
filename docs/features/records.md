@@ -2,7 +2,7 @@
 
 **Agreed design.** Start here when changing Tracker or interpreting its SharePoint data. A Record represents one item belonging to one Profile. An item can change State several times while keeping its SharePoint ID. A new certificate, pass or award is a new item.
 
-The charity must be able to read the facts in SharePoint and reproduce the ordinary Tracker views from Records and States. This document defines the intended behaviour. A difference in a particular writer, an older issue or an implementation checklist does not change that design.
+**The Record is the source of truth for the item. Decisions is for audit only.** Tracker reads the facts from the Record and interprets its State using States. It never derives information from Decisions, even if the audit trail is missing, incomplete or inconsistent with the Record.
 
 ## Three different questions
 
@@ -10,7 +10,7 @@ The charity must be able to read the facts in SharePoint and reproduce the ordin
 | --- | --- |
 | Which item does this volunteer hold, and what is its current State? | **Records** holds one row per item. The ID stays with it for its lifetime. |
 | What does this State mean for this Type? | **States** defines the Type, State name, display wording, style and entry icon rule. Many Records can use the same State. |
-| What decisions led to this result? | **Decisions** holds the audit trail in SharePoint. Each decision links to one Record. |
+| What was recorded at the time? | **Decisions** holds an append-only audit trail in SharePoint. Each entry links to one Record. |
 
 A certificate that expires on 31 March still has the saved State **Valid** on 1 April. Tracker displays **Expired** because the date has passed. No one made a new decision overnight.
 
@@ -75,7 +75,7 @@ See [worked examples](records/examples.md) for renewals, date boundaries and cha
 | Fresh acceptance using a different email or revised terms | Start a separate agreement. Preserve the previous agreement's evidence. | Accept on the new Record |
 | The same submission is processed again | Leave every field unchanged. | None |
 
-A closed agreement stays closed except for authorised corrections. A first decline has no acceptance date. Never invent a Start. For a missing answer, there is no decision to save. Use the configured **Decline** State for withdrawal. A later withdrawal replaces Date on the Record, so consult Decisions for the previous confirmation dates.
+A closed agreement stays closed except for authorised corrections. A first decline has no acceptance date. Never invent a Start. For a missing answer, there is no decision to save. Use the configured **Decline** State for withdrawal. Withdrawal replaces Date on the Record. Staff investigating a complaint can inspect previous confirmations directly in SharePoint. Tracker determines permission from Records alone.
 
 Changing a Profile email or publishing revised wording cannot by itself establish a new consent. A change of terms that requires fresh agreement needs an actual response. Do not label the previous agreement as withdrawn solely because a different agreement was accepted. How to mark supersession without an explicit withdrawal remains to be settled.
 
@@ -94,14 +94,14 @@ For self-service, use the verified sign-in email. For staff collecting consent, 
 
 Tracker applies the same consent rules to imports and the Tracker form. Eventbrite supplies the actual answers, submission reference and date where available. A fresh booking can reconfirm consent. A repeated fetch cannot. Match each answer independently, so a retry can recover one missing answer without replaying its partner.
 
-Identify the submission independently of its date, email and answer. The attendee ID and question ID are a candidate source reference. The exact storage and handling of a changed answer under the same reference remain open. Never advance Date to the time of a sync. An older answer must never displace a later decision, reopen a closed agreement or change its email or terms. Flag conflicting evidence for review when the sequence or agreement cannot be established.
+Identify the submission independently of its date, email and answer. The attendee ID and question ID are a candidate source reference. Keep the information used to recognise repeat submissions outside Decisions. The exact storage and handling of a changed answer under the same reference remain open. Never advance Date to the time of a sync. An older answer must never displace a later decision, reopen a closed agreement or change its email or terms. Flag conflicting evidence for review when the sequence or agreement cannot be established.
 
 ## Decisions and audit
 
-**Decisions is a SharePoint-only audit list for all Record Types.** Tracker writes it through the shared save path. Authorised staff consult it directly in SharePoint for investigations. There is no separate Tracker history screen. Ordinary forms, chips, icons, exports and homepage summaries work from Records and States alone.
+**Tracker writes to Decisions for audit only.** Authorised staff inspect it directly in SharePoint. Tracker never reads it to reconstruct Records, select an item, validate a change, calculate consent or eligibility, populate a view or export, or decide whether to apply an import. The same Records and States must produce the same behaviour with an empty audit list.
 
-Log one entry per genuine decision, including each fresh confirmation. Link the Record and the State chosen at that time, and store the date the decision was taken. Use the same date for the Record's current Date when applying that decision. Corrections, automatic expiry display changes and sync retries do not represent fresh volunteer decisions.
+Append one entry for a new Record, a reconfirmation, a change of State or a saved correction. Copy the resulting Record ID, State and Date. Never amend an earlier entry. A correction to Notes alone produces an entry with the same State and Date, marked as an edit. The audit entry does not contain the Notes. SharePoint Created shows when the entry was written. Automatic expiry display changes and repeat processing of the same submission add nothing.
 
-**Source** is optional. Write `Eventbrite` for an identified Eventbrite submission or `Tracker` for the Tracker consent form. Leave Source blank for manual entries and unknown origins. Never infer it from an email, user account or import job. Terms and Email stay on the linked agreement. See the [Decisions columns](../sharepoint-schema.md#6c-decisions-list).
+**Source** is supplied by the application. Use `Tracker` for decisions made in Tracker, including staff entries, Bulk Add and the consent form. Use `Eventbrite` for Eventbrite answers and `Edit` for corrections. SharePoint allows a blank Source for direct entries. Terms and Email stay on the linked agreement. See the [Decisions columns](../sharepoint-schema.md#6c-decisions-list).
 
 If saving a Record succeeds and logging its Decision fails, retain the saved Record and surface the missing entry for targeted retry. Retrying must neither repeat the Record change nor duplicate the Decision. Historical entries require actual evidence. The existence of a Record alone cannot establish a full decision history.
