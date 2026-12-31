@@ -292,7 +292,7 @@ Target schema for `Lists/Decisions`. **Audit only.** Tracker appends an entry fo
 | Record | Lookup to Records | Required. The item to which this decision applies |
 | State | Lookup to States | Required. The Record's State after this save |
 | Date | Date and Time | Required. The Record's decision Date after this save, which may precede SharePoint Created |
-| Source | Single line of text | Tracker supplies `Tracker` for decisions made in the app, `Eventbrite` for imported answers or `Edit` for corrections. Direct SharePoint entries can leave this blank |
+| Source | Single line of text | `Tracker` for changes made in Tracker, including corrections. `Eventbrite` for Eventbrite answers. Direct SharePoint entries can leave this blank |
 
 Use the linked Record for Terms and Email. SharePoint supplies Created and Created By automatically. Neither identifies the submission source. Keep Eventbrite retry information outside this list.
 
