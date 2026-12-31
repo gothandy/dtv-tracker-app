@@ -206,7 +206,7 @@ export async function upsertConsentRecords(
     const date = attendee.created || new Date().toISOString();
     // A changed answer is a new Record; the same answer leaves the Record alone (date comparison is
     // unreliable: SharePoint's date-only field strips the time from attendee.created).
-    const result = await saveConsentAnswer(records, { profileId, type, state, date }, 'leave');
+    const result = await saveConsentAnswer(records, { profileId, type, state, date }, 'Eventbrite');
     if (result === 'created') created++;
     else if (result === 'updated') updated++;
   }

@@ -18,18 +18,19 @@ export function addressOf(webUrl: string, siteUrl: string): string {
   return relative.toLowerCase();
 }
 
-/** The IDs for each address, or an error naming what's missing and what is on the site. */
+/** Report missing required addresses. A missing audit list gets an empty ID. */
 export function matchAddresses(lists: Located[], drives: Located[], siteUrl: string): SharePointIds {
   const missing: string[] = [];
-  const find = (items: Located[], address: string): string => {
+  const find = (items: Located[], address: string, required = true): string => {
     const found = items.find(i => addressOf(i.webUrl, siteUrl) === address.toLowerCase());
-    if (!found) missing.push(address);
+    if (!found && required) missing.push(address);
     return found?.id ?? '';
   };
 
   const result: SharePointIds = {
     lists: Object.fromEntries(
-      Object.entries(SHAREPOINT_ADDRESSES.lists).map(([key, address]) => [key, find(lists, address)])
+      // Audit availability must never gate access to Records. A failed append logs the exact retry.
+      Object.entries(SHAREPOINT_ADDRESSES.lists).map(([key, address]) => [key, find(lists, address, key !== 'decisions')])
     ) as Record<ListKey, string>,
     libraries: Object.fromEntries(
       Object.entries(SHAREPOINT_ADDRESSES.libraries).map(([key, address]) => [key, find(drives, address)])
@@ -60,7 +61,9 @@ async function find(): Promise<void> {
     getAll(`sites/${siteId}/lists?$select=id,webUrl&$top=200`),
     getAll(`sites/${siteId}/drives?$select=id,webUrl`),
   ]);
-  setSharePointIds(matchAddresses(lists, drives, sharePoint.siteUrl));
+  const ids = matchAddresses(lists, drives, sharePoint.siteUrl);
+  if (!ids.lists.decisions) console.error('[Decisions] Lists/Decisions missing. Set up the list and restart Tracker.');
+  setSharePointIds(ids);
   console.log(`[SharePoint] List and library IDs found on ${sharePoint.siteUrl}`);
 }
 

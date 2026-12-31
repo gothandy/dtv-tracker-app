@@ -99,6 +99,7 @@ export const SHAREPOINT_ADDRESSES = {
     records: 'Lists/Records',
     /** Each Record Type's States (Records v2, #322). Must exist before the app starts. */
     states: 'Lists/States',
+    decisions: 'Lists/Decisions',
     logins: 'Lists/Logins',
     /** Email templates (types/email-template.ts). */
     templates: 'Lists/Templates',
