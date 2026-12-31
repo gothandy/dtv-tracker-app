@@ -160,7 +160,7 @@ Self-service users **cannot** access:
 | POST | `/sessions/:group/:date/refresh` | Refresh session (regulars + Eventbrite) |
 | POST | `/entries/:id/photos` | Upload photos to an entry |
 | PATCH | `/media/:itemId` | Update media item metadata (title, isPublic) |
-| POST | `/profiles/:id/consent` | Collect privacy and photo consent (upserts both records) |
+| POST | `/profiles/:id/consent` | Collect Privacy and Photo consent answers |
 | POST | `/projects` | Create project (permission `editProjects`: Check In, Admin) |
 | PATCH | `/projects/:key` | Edit project fields and its tag (permission `editProjects`: Check In, Admin) |
 
@@ -183,7 +183,7 @@ Check In can make a session photo non-public via `PATCH /media/:itemId`; permane
 | DELETE | `/sessions/:group/:date` | Delete session |
 | DELETE | `/entries/:id` | Delete entry (permission `deleteEntries`; cancelled entries only) |
 | POST | `/profiles/:id/records` | Create record (permission `editRecords`) |
-| PATCH | `/records/:id` | Edit record: State, Date, Notes (permission `editRecords`) |
+| PATCH | `/records/:id` | Edit State, Date and applicable Record details (permission `editRecords`) |
 | DELETE | `/records/:id` | Delete record (permission `editRecords`) |
 | POST | `/records/bulk` | Bulk create/update records (permission `bulkEditRecords`) |
 | POST | `/profiles/bulk-email` | Send a Profile email template to selected profiles |

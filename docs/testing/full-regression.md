@@ -238,7 +238,9 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 ### H21. Edit record
 - [ ] Profile detail → click record chip → modal with State (the Record's Type's States), Date, Notes
 - [ ] `PATCH /api/records/:id` — `{ state?, date?, notes? }`; Notes over 255 characters returns 400
-- [ ] Changing the State of the current Record asks *Change State?* → **Add New** opens Add Record pre-filled; an older Record's State is corrected in place
+- [ ] Change State on an existing item and confirm. The same ID shows the saved State and Date. Cancelling leaves the item unchanged.
+- [ ] Add a renewed card or certificate. Verify both IDs remain available, the Profile shows the latest item and session icons respect each period. Check the [worked examples](../features/records/examples.md).
+- [ ] Select individual items for Records CSV. Verify Date, Start, End, Subtype and multiline Notes. Check the Tools summary separately.
 - [ ] Edit Record shows Notes; a saved note shows again on reopening Edit, and clearing it saves empty
 
 ### H22. Delete record
@@ -264,9 +266,9 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 - [ ] Volunteers page → Advanced → no checkboxes ticked → "Add Records" → modal shows count of filtered individuals (groups excluded)
 - [ ] With checkboxes ticked → "Add Records (N)" → modal shows count of selected individuals only
 - [ ] Confirmation dialog: "You are about to update N records with Type: State"
-- [ ] `POST /api/records/bulk` — `{ profileIds, type, state, date? }`; a different State adds a new Record, the same State refreshes the Date
+- [ ] `POST /api/records/bulk` accepts `{ profileIds, type, state, date? }` and offers all configured States for the Type.
 - [ ] Shows "Done: X created, Y updated", auto-closes, reloads list
-- [ ] Upsert: same type updates existing records, doesn't duplicate
+- [ ] Verify the selected Profiles show the saved State and Date. Unselected Profiles and unrelated items remain unchanged.
 
 ### H23b. Bulk send email (admin)
 - [ ] Profiles page → select profiles with emails → "Send Email" enabled; profiles without email excluded from count

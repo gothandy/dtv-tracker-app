@@ -60,7 +60,7 @@ Volunteer names, profiles, entries, and media details require authentication.
 
 - Consent page at `/profiles/:slug/consent` — privacy (required) and photo (optional) checkboxes
 - Accessible to Admin, Check In, and Self-Service (own profile only)
-- Submits via `POST /api/profiles/:id/consent` — upserts both records with today's date
+- Submits Privacy and Photo answers via `POST /api/profiles/:id/consent`. See [consent](records.md#consent) for how Tracker interprets the answers.
 - Entry detail shows a consent button when the volunteer has no accepted Privacy Consent
 
 ## Planned

@@ -119,7 +119,7 @@ All pages are Vue 3 SPA routes defined in [frontend/src/router/index.ts](fronten
 - Profiles listing with FY filter, sort, group filter, search, advanced filters (including warnings filter), bulk records, CSV download ([ProfileListPage.vue](frontend/src/pages/ProfileListPage.vue))
 - Profile detail with FY stats, FY bar chart, group hours, entries, records ([ProfileDetailPage.vue](frontend/src/pages/ProfileDetailPage.vue))
 - Entries page (admin-only): all entries with notes/adult filters, checkbox selection, edit modal ([EntriesPage.vue](frontend/src/pages/EntriesPage.vue))
-- Records page (`/records`, Admin, `viewRecords`; first cut of Records v2 #322 §5a): every Record with cascading Type, Status and FY filters (FY on the Record's Date: each FY, Rolling and Future, as on Sessions), a Profile filter set from the Profile page's *View All* (a chip, as on Entries), selection (no bulk actions yet), Share, and the Profile page's Edit Record with *View Profile* ([RecordsPage.vue](frontend/src/pages/RecordsPage.vue))
+- [Records](docs/features/records.md) is the design reference for item identity, State changes, date rules and the deferred Decisions audit. Read it before changing a Record writer or using an older issue as a requirement. The [Records page](frontend/src/pages/RecordsPage.vue) supports filters, selection, editing and CSV download for Admins.
 - Unified sign-in page: verification code (self-service) + Microsoft (trusted) ([LoginPage.vue](frontend/src/pages/LoginPage.vue))
 - Volunteer media upload page ([UploadPage.vue](frontend/src/pages/UploadPage.vue))
 - Consent collection page at `/profiles/:slug/consent` ([ConsentPage.vue](frontend/src/pages/ConsentPage.vue))
@@ -145,7 +145,7 @@ The code finds each list by its address on the site, set in `SHAREPOINT_ADDRESSE
 | Profiles | `Lists/Profiles` | Volunteer profiles |
 | Regulars | `Lists/Regulars` | Profile↔group regulars |
 | Records | `Lists/Records` | Consents/governance |
-| States | `Lists/States` | Each Record Type's States (Records v2, #322); filled by the migration, read from PR 1 |
+| States | `Lists/States` | Record Type and State name with display and icon configuration |
 | Logins | `Lists/Logins` | Session token hashes |
 | Templates | `Lists/Templates` | Email templates (Handlebars), edited in SharePoint |
 
@@ -167,7 +167,7 @@ Profiles 1:N Records
 
 ### Membership Rules
 
-A volunteer becomes a **member** when they have a "Charity Membership" record with Status "Accepted" in the Records list. Groups cannot be members.
+A volunteer is a **member** when their current Charity Membership Record has State Accept. Groups cannot be members.
 
 - **MEMBER badge**: based on Charity Membership record (`isMember` field on ProfileResponse)
 - **CARD badge**: discount card status — green if Accepted, orange if Invited (`cardStatus`)

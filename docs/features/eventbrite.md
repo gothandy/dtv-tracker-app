@@ -4,7 +4,7 @@
 
 **Add, never delete.** The sync only creates new Sessions, Profiles, Entries, and consent Records. It never removes data. Cancellations set a `Cancelled` date on an Entry; the Entry itself is kept.
 
-**Targeted patches only.** When updating existing data, the sync writes only the specific field that changed — `EventbriteAttendeeID` (only if not already set), `Cancelled` (only if null), consent record status (only if changed). It never overwrites existing field values.
+**Targeted patches only.** For existing Entries, set `EventbriteAttendeeID` only when missing and `Cancelled` only when blank. Tracker handles supplied answers under the [consent rules](records.md#consent). A repeated import is not a new submission.
 
 **Err on the side of a duplicate profile.** When matching an Eventbrite attendee to a Profile, the sync requires name plus compatible email to be confident. If the name matches but emails differ, a new Profile is created rather than risk exposing one person's data to another. Duplicate profiles surface as a warning badge via the profile stats system.
 
