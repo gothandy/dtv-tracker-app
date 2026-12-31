@@ -10,7 +10,7 @@ import type { EventbriteAttendee } from './eventbrite-client';
 import type { SharePointProfile, SharePointEntry } from '../../types/sharepoint';
 import { SESSION_LOOKUP, PROFILE_LOOKUP, ENTRY_EVENTBRITE_ATTENDEE_ID, ENTRY_CANCELLED } from './field-names';
 import { computeAndSaveProfileStats } from './profile-stats';
-import { setRecordState } from './record-writer';
+import { saveConsentAnswer } from './record-writer';
 import type { RecordTypeName } from '../../types/record-types';
 
 /**
@@ -206,7 +206,7 @@ export async function upsertConsentRecords(
     const date = attendee.created || new Date().toISOString();
     // A changed answer is a new Record; the same answer leaves the Record alone (date comparison is
     // unreliable: SharePoint's date-only field strips the time from attendee.created).
-    const result = await setRecordState(records, { profileId, type, state, date }, 'leave');
+    const result = await saveConsentAnswer(records, { profileId, type, state, date }, 'leave');
     if (result === 'created') created++;
     else if (result === 'updated') updated++;
   }

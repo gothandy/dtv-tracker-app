@@ -26,7 +26,6 @@
       :title="editingRecord.profileName"
       :profile-click="editingRecord.profileSlug ? () => router.push(profilePath(editingRecord!.profileSlug!)) : undefined"
       :archive-click="editingRecord.profileId !== undefined && viewer.can('viewRecords') ? onViewArchive : undefined"
-      :is-current="isCurrentRecord(store.records, editingRecord)"
       :working="editWorking"
       :error="editError"
       @close="closeEditModal"
@@ -51,7 +50,6 @@ import RecordListActions from '../components/records/RecordListActions.vue'
 import RecordListResults from '../components/records/RecordListResults.vue'
 import RecordFormModal from './modals/RecordFormModal.vue'
 import type { RecordEditValues } from '../../../types/record-form'
-import { isCurrentRecord } from '../utils/currentRecord'
 import { profilePath, recordsPath } from '../router/index'
 import { pruneSelectionToVisible } from '../utils/listSelection'
 

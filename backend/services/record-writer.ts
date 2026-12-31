@@ -1,25 +1,12 @@
-/**
- * Writing Records: every new or changed Record (Add, bulk Add, the consent page, Eventbrite
- * sync) goes through here. A Record's State is given by Type and State Name and written as the
- * State lookup (Records v2, #322).
- */
-
+/** Validation and persistence for Record Add, Edit, Bulk Add and consent collection. */
 import { recordFormError, recordFormOptions } from '../../types/record-form';
-import { SharePointRecord } from '../../types/sharepoint';
+import type { SharePointRecord } from '../../types/sharepoint';
 import type { RecordState } from '../../types/record-state';
+import type { RecordTypeName } from '../../types/record-types';
+import { ukDate } from '../../types/uk-date';
 import { recordsRepository, type RecordFields } from './repositories/records-repository';
 import { statesRepository } from './repositories/states-repository';
-import { currentRecord, findState, recordStateName } from './records';
-
-export interface RecordValues {
-  profileId: number;
-  type: string;
-  /** The State's Name. */
-  state: string;
-  /** YYYY-MM-DD from a form, or a full timestamp when the tracker picks it. */
-  date: string;
-  details?: Pick<RecordFields, 'Start' | 'End' | 'Subtype' | 'Notes'>;
-}
+import { currentRecord, findState, recordProfileId, recordStateName, recordType } from './records';
 
 /** Validate a manual Add or Edit against the complete item, writing only submitted fields.
  * The stored State determines the Type on edit. Hidden fields are never cleared by a form.
@@ -42,7 +29,7 @@ export function recordDetails(body: Record<string, unknown>, existing?: SharePoi
       if (value.trim()) return keys[key] + ' is not available for ' + type;
       continue;
     }
-    if (value.trim() || existing?.[keys[key]]) fields[keys[key]] = value.trim();
+    if (value.trim() !== (existing?.[keys[key]] ?? '')) fields[keys[key]] = value.trim();
   }
   const error = recordFormError({
     type, state, date,
@@ -54,40 +41,118 @@ export function recordDetails(body: Record<string, unknown>, existing?: SharePoi
   return error || fields;
 }
 
-/** The State for this Type and Name, or an error saying which is missing from the States list. */
-export async function requireState(type: string, name: string): Promise<RecordState> {
-  const state = findState(await statesRepository.getStates(), type, name);
-  if (!state) throw new Error(`The States list has no State "${name}" for ${type}`);
-  return state;
+/** A caller must choose the item before saving. A change of State never chooses a new ID. */
+type Target =
+  | { intent: 'add'; profileId: number }
+  | { intent: 'decision' | 'correction'; record: SharePointRecord };
+
+type RecordSave = Target & { state: RecordState; date: string; fields: RecordFields };
+
+/** Validate before writing so a batch can check every item before the first change. */
+export function prepareRecordSave(
+  target: Target, body: Record<string, unknown>, states: RecordState[],
+): RecordSave | string {
+  const existing = target.intent === 'add' ? undefined : target.record;
+  const type = existing ? existing.State?.type : body.type;
+  const name = body.state === undefined ? existing?.State?.name : body.state;
+  const date = body.date === undefined && target.intent === 'correction' ? existing?.Date : body.date;
+  if (typeof type !== 'string' || typeof name !== 'string' || typeof date !== 'string' || !date) {
+    return 'Choose a type, state and date.';
+  }
+  if (target.intent === 'add' && (!Number.isSafeInteger(target.profileId) || target.profileId < 1)) {
+    return 'Invalid profile ID.';
+  }
+  const state = findState(states, type, name);
+  if (!state) return 'Choose a valid State for this Record Type.';
+  const fields = recordDetails(body, existing);
+  if (typeof fields === 'string') return fields;
+  if (target.intent !== 'add') {
+    if (body.state !== undefined && target.record.State?.id !== state.id) fields.StateLookupId = state.id;
+    if (date !== target.record.Date) fields.Date = date;
+    if (target.intent === 'correction' && !['state', 'date', 'start', 'end', 'subtype', 'notes'].some(key => body[key] !== undefined)) {
+      return 'No valid fields to update';
+    }
+  }
+  return { ...target, fields, state, date };
 }
 
-/** Creates a Record and returns it as it would be read back. */
-export async function createRecord(values: RecordValues): Promise<SharePointRecord> {
-  const state = await requireState(values.type, values.state);
-  const fields = { ...values.details, ProfileLookupId: values.profileId, StateLookupId: state.id, Date: values.date };
-  const id = await recordsRepository.create(fields);
-  return { ID: id, ...fields, State: state } as SharePointRecord;
+/** Existing forms send State changes as decisions. Explicit intent also permits
+ * same-State reconfirmation or correcting an erroneous State on a selected item. */
+export function prepareRecordEdit(
+  record: SharePointRecord, body: Record<string, unknown>, states: RecordState[],
+): RecordSave | string {
+  const changed = body.state !== undefined && body.state !== record.State?.name;
+  const intent = body.intent === undefined ? (changed ? 'decision' : 'correction') : body.intent;
+  if (intent !== 'decision' && intent !== 'correction') return 'Choose decision or correction.';
+  return prepareRecordSave({ intent, record }, body, states);
 }
 
-/**
- * Gives the Profile this State for the Type (Records v2: a new State is a new Record, #322 §1).
- * - No Record of the Type, or the current one has another State: creates a Record.
- * - The current Record already has the State: `refreshDate` sets its Date (the consent page,
- *   bulk Add); `leave` changes nothing (Eventbrite sync, whose dates are unreliable).
- * A created Record is added to `records`, so later calls in the same batch see it.
+/** The single persistence path. Retain intent even when a genuine reconfirmation
+ * needs no field update, so the Decisions writer can distinguish it from a correction.
  */
-export async function setRecordState(
+export async function saveRecord(save: RecordSave): Promise<SharePointRecord> {
+  const { fields, state, date } = save;
+  if (save.intent === 'add') {
+    const values = { ...fields, ProfileLookupId: save.profileId, StateLookupId: state.id, Date: date };
+    const id = await recordsRepository.create(values);
+    return { ID: id, ...values, State: state } as SharePointRecord;
+  }
+  if (Object.keys(fields).length) await recordsRepository.update(save.record.ID, fields);
+  return { ...save.record, ...fields, State: state };
+}
+
+/** The bulk form has no item picker. Only an unambiguous existing item can be updated. */
+export function prepareBulkRecords(
+  ids: unknown[], body: Record<string, unknown>, records: SharePointRecord[], states: RecordState[],
+): RecordSave[] | string {
+  const byProfile = new Map<number, SharePointRecord[]>();
+  for (const record of records) {
+    const id = recordProfileId(record);
+    if (id === undefined || recordType(record) !== body.type) continue;
+    const items = byProfile.get(id) ?? [];
+    items.push(record);
+    byProfile.set(id, items);
+  }
+  const saves: RecordSave[] = [];
+  const seen = new Set<number>();
+  for (const value of ids) {
+    const id = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
+    if (typeof id !== 'number' || !Number.isSafeInteger(id) || id < 1) return 'Invalid profile ID.';
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const items = byProfile.get(id) ?? [];
+    if (items.length > 1) return `Profile ${id} has multiple matching Records. Select the item on the Profile.`;
+    const target: Target = items.length ? { intent: 'decision', record: items[0] } : { intent: 'add', profileId: id };
+    const save = prepareRecordSave(target, body, states);
+    if (typeof save === 'string') return `Profile ${id}: ${save} Check the individual Record before retrying.`;
+    saves.push(save);
+  }
+  return saves;
+}
+
+/** The consent collectors still use their existing selection rules pending agreement
+ * matching. Keep those rules out of the general item writer and Bulk Add.
+ */
+export async function saveConsentAnswer(
   records: SharePointRecord[],
-  values: RecordValues,
+  values: { profileId: number; type: RecordTypeName; state: string; date: string },
   sameState: 'refreshDate' | 'leave',
 ): Promise<'created' | 'updated' | 'unchanged'> {
   const current = currentRecord(records, values.profileId, values.type);
-  if (!current || recordStateName(current) !== values.state) {
-    records.push(await createRecord(values));
+  const matching = current && recordStateName(current) === values.state;
+  if (matching && sameState === 'leave') return 'unchanged';
+  const target: Target = matching ? { intent: 'decision', record: current } : { intent: 'add', profileId: values.profileId };
+  const date = values.date.includes('T') ? ukDate(new Date(values.date)) : values.date;
+  const save = prepareRecordSave(target, { ...values, date }, await statesRepository.getStates());
+  if (typeof save === 'string') throw new Error(save);
+  // Preserve the submitted instant in SharePoint. Readers compare UK calendar days.
+  if (save.intent === 'decision') save.fields.Date = values.date;
+  const saved = await saveRecord({ ...save, date: values.date });
+  saved.Date = date;
+  if (save.intent === 'add') {
+    records.push(saved);
     return 'created';
   }
-  if (sameState === 'leave') return 'unchanged';
-  await recordsRepository.update(current.ID, { Date: values.date });
-  current.Date = values.date;
+  Object.assign(save.record, saved);
   return 'updated';
 }

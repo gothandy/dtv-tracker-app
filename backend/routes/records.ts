@@ -25,13 +25,13 @@ import { PROFILE_LOOKUP, SESSION_LOOKUP } from '../services/field-names';
 import { statesRepository } from '../services/repositories/states-repository';
 import { computeAndSaveProfileStats } from '../services/profile-stats';
 import { can } from '../../types/permissions';
-import { currentRecords, findState, recordSubtypeSources, recordProfileId, recordType, toRecordResponse } from '../services/records';
-import { createRecord, recordDetails, setRecordState } from '../services/record-writer';
+import { currentRecords, recordSubtypeSources, recordProfileId, recordType, toRecordResponse } from '../services/records';
+import { prepareBulkRecords, prepareRecordEdit, prepareRecordSave, saveRecord } from '../services/record-writer';
 import { requirePermission } from '../middleware/require-permission';
 import { ukToday } from '../../types/uk-date';
 import type { ApiResponse } from '../../types/sharepoint';
 import type { RecordListItemResponse, RecordListResponse, RecordResponse } from '../../types/api-responses';
-import { recordDateText, type RecordState } from '../../types/record-state';
+import { recordDateText } from '../../types/record-state';
 
 const router: Router = express.Router();
 
@@ -67,7 +67,7 @@ router.get('/records', requirePermission('viewRecords'), async (req: Request, re
 
 router.get('/profiles/records/options', requirePermission('viewRecordOptions'), async (req: Request, res: Response) => {
   try {
-    // The States list: Add and Edit offer each Type's States (#322 §3)
+    // The States list: Add and Edit offer each Type's States
     const states = (await statesRepository.getStates()).slice().sort((a, b) => a.id - b.id);
     const subtypes = req.query.subtypes === '1' && can(req.session.user?.role, 'editRecords')
       ? recordSubtypeSources(await recordsRepository.getAll())
@@ -81,32 +81,20 @@ router.get('/profiles/records/options', requirePermission('viewRecordOptions'), 
 
 router.post('/profiles/:id/records', requirePermission('editRecords'), validateEditFields('type', 'state', 'date', 'start', 'end', 'subtype', 'notes'), async (req: Request, res: Response) => {
   try {
-    const profileId = parseInt(String(req.params.id), 10);
-    if (isNaN(profileId)) {
+    const profileId = Number(req.params.id);
+    if (!Number.isSafeInteger(profileId) || profileId < 1) {
       res.status(400).json({ success: false, error: 'Invalid profile ID' });
       return;
     }
-    const { type, state, date } = req.body;
-    if (!type || !state) {
-      res.status(400).json({ success: false, error: 'type and state are required' });
+    const save = prepareRecordSave({ intent: 'add', profileId }, req.body, await statesRepository.getStates());
+    if (typeof save === 'string') {
+      res.status(400).json({ success: false, error: save });
       return;
     }
-
-    const details = recordDetails(req.body);
-    if (typeof details === 'string') {
-      res.status(400).json({ success: false, error: details });
-      return;
-    }
-    const target = findState(await statesRepository.getStates(), type, state);
-    if (!target) {
-      res.status(400).json({ success: false, error: 'Choose a valid State for this Record Type.' });
-      return;
-    }
-    const created = await createRecord({ profileId, type, state, details, date });
+    const created = await saveRecord(save);
     computeAndSaveProfileStats(profileId).catch(err =>
       console.error(`[Stats] Failed targeted profile update for profile ${profileId}:`, err)
     );
-    // The Record as the app shows it (its label and style are worked out here, #322 §3)
     const record = toRecordResponse(created, ukToday());
     res.json({ success: true, data: { id: created.ID, record } } as ApiResponse<{ id: number; record: RecordResponse }>);
   } catch (error: any) {
@@ -115,14 +103,13 @@ router.post('/profiles/:id/records', requirePermission('editRecords'), validateE
   }
 });
 
-router.patch('/records/:id', requirePermission('editRecords'), validateEditFields('state', 'date', 'notes', 'subtype', 'start', 'end'), async (req: Request, res: Response) => {
+router.patch('/records/:id', requirePermission('editRecords'), validateEditFields('intent', 'state', 'date', 'notes', 'subtype', 'start', 'end'), async (req: Request, res: Response) => {
   try {
-    const recordId = parseInt(String(req.params.id), 10);
-    if (isNaN(recordId)) {
+    const recordId = Number(req.params.id);
+    if (!Number.isSafeInteger(recordId) || recordId < 1) {
       res.status(400).json({ success: false, error: 'Invalid record ID' });
       return;
     }
-    const { state, date } = req.body;
     // Look up the Record (its Profile, and its Type for a new State) before the write clears the cache
     const allRecordsForPatch = await recordsRepository.getAll();
     const recordForPatch = allRecordsForPatch.find(r => r.ID === recordId);
@@ -131,36 +118,18 @@ router.patch('/records/:id', requirePermission('editRecords'), validateEditField
       res.status(404).json({ success: false, error: 'Record not found' });
       return;
     }
-    const fields = recordDetails(req.body, recordForPatch);
-    if (typeof fields === 'string') {
-      res.status(400).json({ success: false, error: fields });
+    const save = prepareRecordEdit(recordForPatch, req.body, await statesRepository.getStates());
+    if (typeof save === 'string') {
+      res.status(400).json({ success: false, error: save });
       return;
     }
-    if (typeof date === 'string' && date !== recordForPatch.Date) fields.Date = date;
-    let patchState: RecordState | undefined;
-    if (typeof state === 'string') {
-      patchState = findState(await statesRepository.getStates(), recordType(recordForPatch), state);
-      if (!patchState) {
-        res.status(400).json({ success: false, error: 'Choose a valid State for this Record Type.' });
-        return;
-      }
-      fields.StateLookupId = patchState.id;
-    }
-    if (!Object.keys(fields).length) {
-      res.status(400).json({ success: false, error: 'No valid fields to update' });
-      return;
-    }
-
-    await recordsRepository.update(recordId, fields);
+    const saved = await saveRecord(save);
     if (patchProfileId !== undefined) {
       computeAndSaveProfileStats(patchProfileId).catch(err =>
         console.error(`[Stats] Failed targeted profile update for profile ${patchProfileId}:`, err)
       );
     }
-    // The Record as saved, as the app shows it (label and style worked out here, #322 §3)
-    const record = recordForPatch
-      ? toRecordResponse({ ...recordForPatch, ...fields, State: patchState ?? recordForPatch.State }, ukToday())
-      : undefined;
+    const record = toRecordResponse(saved, ukToday());
     res.json({ success: true, data: { record } } as ApiResponse<{ record?: RecordResponse }>);
   } catch (error: any) {
     console.error('Error updating record:', error);
@@ -193,7 +162,7 @@ router.delete('/records/:id', requirePermission('editRecords'), async (req: Requ
   }
 });
 
-router.post('/records/bulk', requirePermission('bulkEditRecords'), async (req: Request, res: Response) => {
+router.post('/records/bulk', requirePermission('bulkEditRecords'), validateEditFields('profileIds', 'type', 'state', 'date'), async (req: Request, res: Response) => {
   try {
     const { profileIds, type, state, date } = req.body;
     if (!Array.isArray(profileIds) || profileIds.length === 0) {
@@ -205,32 +174,22 @@ router.post('/records/bulk', requirePermission('bulkEditRecords'), async (req: R
       return;
     }
 
-    if (!findState(await statesRepository.getStates(), type, state)) {
-      res.status(400).json({ success: false, error: 'Choose a valid State for this Record Type.' });
+    const [records, states] = await Promise.all([recordsRepository.getAll(), statesRepository.getStates()]);
+    const saves = prepareBulkRecords(profileIds, { type, state, date: date ?? ukToday() }, records, states);
+    if (typeof saves === 'string') {
+      res.status(400).json({ success: false, error: saves });
       return;
     }
-    const allRecords = await recordsRepository.getAll();
-    const recordDate = date || new Date().toISOString();
     let created = 0;
     let updated = 0;
-
-    for (const profileId of profileIds) {
-      const id = parseInt(String(profileId), 10);
-      if (isNaN(id)) continue;
-
-      const result = await setRecordState(allRecords, { profileId: id, type, state, date: recordDate }, 'refreshDate');
-      if (result === 'created') created++;
+    for (const save of saves) {
+      const saved = await saveRecord(save);
+      if (save.intent === 'add') created++;
       else updated++;
-    }
-
-    // Fire profile stats update for all affected profiles
-    for (const profileId of profileIds) {
-      const id = parseInt(String(profileId), 10);
-      if (!isNaN(id)) {
-        computeAndSaveProfileStats(id).catch(err =>
-          console.error(`[Stats] Failed targeted profile update for profile ${id}:`, err)
-        );
-      }
+      const id = recordProfileId(saved)!;
+      computeAndSaveProfileStats(id).catch(err =>
+        console.error(`[Stats] Failed targeted profile update for profile ${id}:`, err)
+      );
     }
 
     res.json({ success: true, data: { created, updated } } as ApiResponse<{ created: number; updated: number }>);

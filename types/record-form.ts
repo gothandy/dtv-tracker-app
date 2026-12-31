@@ -51,7 +51,7 @@ export function initialDetails(type: string, today: string) {
 
 export type RecordFormValues = ReturnType<typeof initialDetails> & { type: string; state: string; date: string }
 
-export type RecordEditValues = Omit<RecordFormValues, 'type'>
+export type RecordEditValues = Omit<RecordFormValues, 'type'> & { intent: 'decision' | 'correction' }
 export type SubtypeSource = { type: string; subtype?: string }
 
 export function recordFormError(form: RecordFormValues): string {

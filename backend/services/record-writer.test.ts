@@ -9,11 +9,14 @@ vi.mock('./repositories/states-repository', () => ({
 
 import { recordsRepository } from './repositories/records-repository'
 import { statesRepository } from './repositories/states-repository'
-import { createRecord, setRecordState, recordDetails } from './record-writer'
+import { prepareRecordSave, prepareRecordEdit, prepareBulkRecords, saveRecord, saveConsentAnswer, recordDetails } from './record-writer'
 
 const states = [
   { id: 1, type: 'Photo Consent', name: 'Accept' },
   { id: 2, type: 'Photo Consent', name: 'Decline' },
+  { id: 3, type: 'DofE', name: 'Request' },
+  { id: 4, type: 'DofE', name: 'Approve' },
+  { id: 5, type: 'First Aid Certificate', name: 'Valid' },
 ]
 const record = (id: number, profileId: number, name: string, date = '2025-01-01') =>
   ({ ID: id, ProfileLookupId: profileId, State: states.find(s => s.name === name), Date: date }) as any
@@ -25,49 +28,102 @@ beforeEach(() => {
   vi.mocked(statesRepository.getStates).mockResolvedValue(states)
 })
 
-describe('createRecord', () => {
-  it('writes the Profile, the State lookup and Date, and returns the Record with its State', async () => {
-    const created = await createRecord({ profileId: 10, type: 'Photo Consent', state: 'Accept', date: '2026-11-03' })
-    expect(recordsRepository.create).toHaveBeenCalledWith({ ProfileLookupId: 10, StateLookupId: 1, Date: '2026-11-03' })
-    expect(created.ID).toBe(50)
-    expect(created.State).toEqual(states[0])
+const date = '2026-11-03'
+const award = {
+  ...record(7, 10, 'Request'), StateLookupId: 3,
+  Start: '2026-09-01', End: '2027-08-31', Subtype: 'Bronze', Notes: '12345',
+}
+function valid<T>(result: T | string): T {
+  if (typeof result === 'string') throw new Error(result)
+  return result
+}
+
+describe('Record save intent', () => {
+  it('creates a distinct item with its Profile, State lookup and decision date', async () => {
+    const plan = valid(prepareRecordSave({ intent: 'add', profileId: 10 },
+      { type: 'Photo Consent', state: 'Accept', date }, states))
+    const created = await saveRecord(plan)
+    expect(recordsRepository.create).toHaveBeenCalledWith({ ProfileLookupId: 10, StateLookupId: 1, Date: date })
+    expect(created).toMatchObject({ ID: 50, State: states[0] })
   })
 
-  it('says plainly when the States list has no such State, and writes nothing', async () => {
-    await expect(createRecord({ profileId: 10, type: 'Photo Consent', state: 'Withdrawn', date: '2026-11-03' }))
-      .rejects.toThrow('The States list has no State "Withdrawn" for Photo Consent')
+  it('keeps the selected award and its details when the State changes', async () => {
+    const plan = valid(prepareRecordEdit(award, { state: 'Approve', date }, states))
+    expect(plan.intent).toBe('decision')
+    const result = await saveRecord(plan)
+    expect(result).toMatchObject({ ...award, StateLookupId: 4, State: states[3], Date: date })
+    expect(recordsRepository.update).toHaveBeenCalledWith(7, { StateLookupId: 4, Date: date })
     expect(recordsRepository.create).not.toHaveBeenCalled()
+  })
+
+  it('can correct a mistaken State without changing the original date', async () => {
+    const plan = valid(prepareRecordEdit(award, { state: 'Approve', intent: 'correction' }, states))
+    expect(plan.intent).toBe('correction')
+    expect((await saveRecord(plan)).Date).toBe(award.Date)
+    expect(recordsRepository.update).toHaveBeenCalledWith(7, { StateLookupId: 4 })
+  })
+
+  it('treats partial edits as corrections and only patches changed fields', async () => {
+    const plan = valid(prepareRecordEdit(award, { notes: '', subtype: 'Bronze' }, states))
+    expect(plan.intent).toBe('correction')
+    await saveRecord(plan)
+    expect(recordsRepository.update).toHaveBeenCalledWith(7, { Notes: '' })
+  })
+
+  it('preserves decision intent on a same-day reconfirmation even without a field change', async () => {
+    const plan = valid(prepareRecordEdit(award, { intent: 'decision', state: 'Request', date: award.Date }, states))
+    expect(plan.intent).toBe('decision')
+    await saveRecord(plan)
+    expect(recordsRepository.update).not.toHaveBeenCalled()
+    expect(recordsRepository.create).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { state: 'Approve' }, { state: 'Approve', date: '2026-02-29' },
+    { state: 'Accept', date }, { intent: 'add', date }, { intent: 'decision' }, {},
+  ])('rejects invalid changes before saving %j', body => {
+    expect(typeof prepareRecordEdit(award, body, states)).toBe('string')
+    expect(recordsRepository.update).not.toHaveBeenCalled()
   })
 })
 
-describe('setRecordState', () => {
-  const values = { profileId: 10, type: 'Photo Consent', state: 'Decline', date: '2026-11-03' }
-
-  it('creates a Record when the Profile has none of the Type, and adds it to the batch', async () => {
-    const records = [record(1, 11, 'Accept')]
-    expect(await setRecordState(records, values, 'refreshDate')).toBe('created')
-    expect(records.map(r => r.ID)).toEqual([1, 50])
-  })
-
-  it('creates a new Record when the current State is different, leaving the old one as it was', async () => {
-    const records = [record(1, 10, 'Accept', '2025-01-01')]
-    expect(await setRecordState(records, values, 'refreshDate')).toBe('created')
-    expect(recordsRepository.create).toHaveBeenCalledWith({ ProfileLookupId: 10, StateLookupId: 2, Date: '2026-11-03' })
-    expect(recordsRepository.update).not.toHaveBeenCalled()
-  })
-
-  it('compares with the current Record (the latest by Date), not an older one', async () => {
-    const records = [record(1, 10, 'Decline', '2025-01-01'), record(2, 10, 'Accept', '2025-06-01')]
-    expect(await setRecordState(records, values, 'leave')).toBe('created')
-  })
-
-  it('the same State: refreshDate sets its Date; leave changes nothing', async () => {
-    const records = [record(1, 10, 'Decline', '2025-01-01')]
-    expect(await setRecordState(records, values, 'leave')).toBe('unchanged')
-    expect(recordsRepository.update).not.toHaveBeenCalled()
-    expect(await setRecordState(records, values, 'refreshDate')).toBe('updated')
-    expect(recordsRepository.update).toHaveBeenCalledWith(1, { Date: '2026-11-03' })
+describe('Bulk Add preflight', () => {
+  it('validates the whole batch before writing, including a missing award for the last Profile', () => {
+    const plan = prepareBulkRecords([10, 11], { type: 'DofE', state: 'Approve', date }, [award], states)
+    expect(plan).toContain('required')
     expect(recordsRepository.create).not.toHaveBeenCalled()
+    expect(recordsRepository.update).not.toHaveBeenCalled()
+  })
+
+  it('rejects the same missing expiry as individual Add', () => {
+    const form = { type: 'First Aid Certificate', state: 'Valid', date }
+    expect(prepareBulkRecords([10], form, [], states)).toContain('Expires is required.')
+    expect(prepareRecordSave({ intent: 'add', profileId: 10 }, form, states)).toBe('Expires is required.')
+  })
+
+  it('de-duplicates Profile IDs and keeps the ID of a single existing award', async () => {
+    const plans = valid(prepareBulkRecords([10, '10'], { type: 'DofE', state: 'Approve', date }, [award], states))
+    expect(plans).toHaveLength(1)
+    expect(await saveRecord(plans[0])).toMatchObject({ ID: 7, Subtype: 'Bronze', StateLookupId: 4 })
+  })
+
+  it('does not guess between Bronze and Silver', () => {
+    const rows = [award, { ...award, ID: 8, Subtype: 'Silver' }]
+    expect(prepareBulkRecords([10], { type: 'DofE', state: 'Approve', date }, rows, states)).toContain('multiple')
+  })
+})
+
+describe('consent collector compatibility', () => {
+  it('returns a UK calendar day in the batch and keeps the submitted timestamp on write', async () => {
+    const rows = [record(1, 11, 'Accept')]
+    const values = { profileId: 10, type: 'Photo Consent' as const, state: 'Accept', date: '2026-07-01T23:30:00Z' }
+    expect(await saveConsentAnswer(rows, values, 'leave')).toBe('created')
+    expect(rows[1].Date).toBe('2026-07-02')
+    expect(recordsRepository.create).toHaveBeenCalledWith({ ProfileLookupId: 10, StateLookupId: 1, Date: values.date })
+    expect(await saveConsentAnswer(rows, values, 'leave')).toBe('unchanged')
+    expect(recordsRepository.create).toHaveBeenCalledTimes(1)
+    expect(await saveConsentAnswer(rows, { ...values, date }, 'refreshDate')).toBe('updated')
+    expect(recordsRepository.update).toHaveBeenCalledWith(50, { Date: date })
   })
 })
 

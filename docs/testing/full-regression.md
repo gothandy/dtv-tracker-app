@@ -237,7 +237,7 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 
 ### H21. Edit record
 - [ ] Profile detail → click record chip → modal with State (the Record's Type's States), Date, Notes
-- [ ] `PATCH /api/records/:id` — `{ state?, date?, notes? }`; Notes over 255 characters returns 400
+- [ ] PATCH the selected item. A decision without a date, an unknown intent and Notes over 255 characters each return 400. A correction can retain the existing date.
 - [ ] Change State on an existing item and confirm. The same ID shows the saved State and Date. Cancelling leaves the item unchanged.
 - [ ] Add a renewed card or certificate. Verify both IDs remain available, the Profile shows the latest item and session icons respect each period. Check the [worked examples](../features/records/examples.md).
 - [ ] Select individual items for Records CSV. Verify Date, Start, End, Subtype and multiline Notes. Check the Tools summary separately.
@@ -265,9 +265,9 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 ### H23. Bulk add records
 - [ ] Volunteers page → Advanced → no checkboxes ticked → "Add Records" → modal shows count of filtered individuals (groups excluded)
 - [ ] With checkboxes ticked → "Add Records (N)" → modal shows count of selected individuals only
-- [ ] Confirmation dialog: "You are about to update N records with Type: State"
+- [ ] Try a selection containing a Profile with two awards, or a new certificate without an expiry. Verify the message identifies the Profile and no selected item has changed.
 - [ ] `POST /api/records/bulk` accepts `{ profileIds, type, state, date? }` and offers all configured States for the Type.
-- [ ] Shows "Done: X created, Y updated", auto-closes, reloads list
+- [ ] A successful batch counts each Profile once, closes the modal and reloads the list.
 - [ ] Verify the selected Profiles show the saved State and Date. Unselected Profiles and unrelated items remain unchanged.
 
 ### H23b. Bulk send email (admin)

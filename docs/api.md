@@ -108,6 +108,10 @@ Volunteer profiles contain PII (name, email). Listing and export are restricted 
 | `/api/records/:id` | PATCH | Admin | Update record |
 | `/api/records/:id` | DELETE | Admin | Delete record |
 
+Add creates a new item. PATCH targets the selected ID, including an older item. Pass `intent: "decision"` and a UK calendar `date` for a new decision, including a same-State confirmation. Pass `intent: "correction"` to fix saved facts, including an erroneous State. A correction retains the previous date unless supplied. For clients omitting intent, changing the State means a decision and editing other details means a correction.
+
+Bulk Add validates the entire selection before it starts writing. Each distinct Profile with no matching item requires a valid new Record. A single matching item receives the State and Date while keeping its details. Multiple matching items require individual selection. Validation errors identify the Profile. SharePoint writes are separate operations, so a failure during persistence may leave earlier items saved.
+
 ## Regulars
 
 | Endpoint | Method | Access | Description |
