@@ -174,10 +174,10 @@ The `Stats` JSON field caches values derived from the Entries and Records lists 
 - **hoursByFY**: dictionary of hours per financial year (e.g. `{ "FY2025": 120.0, "FY2026": 45.5 }`)
 - **sessionsByFY**: dictionary of session count per financial year
 - **sessionIds**: ordered list of session IDs the volunteer has attended; `sessionIds[0]` is their first-ever session (used to derive `isNew`)
-- **isMember**: true if the profile has a Charity Membership record with Status "Accepted"
+- **isMember** is true for the current Charity Membership State Accept.
 - **cardStatus**: discount card status — "Accepted", "Invited", or null
 - **isFirstAider**: true if the profile holds a valid (non-expired) First Aid Certificate record
-- **noPhoto**: true if the profile has no Accepted Photo Consent record (always reflects current state — GDPR)
+- **noPhoto** is true when the current Photo Consent answer is missing or declined.
 
 `thisFY` and `lastFY` totals are derived at request time from the dictionaries using `calculateCurrentFY()`. This avoids stale data at financial year boundaries.
 
@@ -251,50 +251,37 @@ This is a **many-to-many junction table** that creates the relationship between:
 
 ## 6. Records List
 
-**Purpose**: Tracks consents, benefits, and governance items per volunteer profile
+Each row in `Lists/Records` represents one item belonging to a Profile. See [Records, States and Decisions](features/records.md) for the agreed lifecycle, field meanings and which items to use for a particular view.
 
-**Address**: `Lists/Records` (the tracker finds the list by address; `SHAREPOINT_ADDRESSES` in `backend/config.ts`)
+| Internal name | SharePoint type | Meaning |
+| --- | --- | --- |
+| ID | Counter | Stable item identity, including through a change of State |
+| Title | Single line of text | Built-in SharePoint label |
+| Profile | Lookup to Profiles | Volunteer who owns this item. Graph field `ProfileLookupId` |
+| State | Lookup to States | Current State and its Type. Graph field `StateLookupId` |
+| Date | Date and Time | Effective date of the saved State, read as a UK calendar date |
+| Start | Date only | First applicable day, when known and relevant |
+| End | Date only | Last applicable day, inclusive, for items with a period |
+| Subtype | Single line of text | Optional classification such as a certificate name or DofE level |
+| Notes | Multiple lines of text | Plain text, append changes off. The form allows up to 255 characters |
+| Created, Modified | System timestamps | When SharePoint created and last changed the row |
 
-### Columns
-
-| Column Name | Internal Name | Type | Required | Description |
-|------------|---------------|------|----------|-------------|
-| **ID** | ID | Counter | Auto | Unique identifier (Primary Key) |
-| **Title** | Title | Single line of text | No | Auto-generated or unused |
-| **Profile** | Profile | Lookup | No | Links to Profiles list (shows Title) |
-| **State** | State | Lookup | No | Lookup to the States list: the Record's Type and State come from here ([#322](https://github.com/gothandy/dtv-tracker-app/issues/322)) |
-| **Date** | Date | Date and Time | No | The date of the record: when it happened, or will (e.g. an expiry); read as a UK date |
-| **Notes** | Notes | Multiple lines of text | No | Plain text with append changes off. Add and Edit allow up to 255 characters and preserve line breaks. |
-| **Modified** | Modified | Date and Time | Auto | Last modified timestamp (read-only) |
-| **Created** | Created | Date and Time | Auto | Creation timestamp (read-only) |
-
-The old **Type** and **Status** choice columns are no longer read or written (Records v2 PR 1); delete them once PR 1 is deployed. Start and End (date only), from an earlier Records v2 design, can also be deleted.
-
-### Lookup Fields
-- **Profile** / **ProfileLookupId**: Lookup to Profiles list
-
-### Data Model Notes
-One profile can have multiple records of different types. Consent records (Privacy, Photo) are upserted during Eventbrite attendee sync — one per profile+type, latest answer wins.
-
-A volunteer becomes a **member** when they have a "Charity Membership" record with Status "Accepted".
-
----
+A Profile may have several items of one Type. State, Date, Start and End describe different facts. The Type comes from the State lookup. Date remains part of the model even for an item with both period dates.
 
 ## 6b. States List
 
-**Purpose**: each Record Type's States (Records v2, [#322](https://github.com/gothandy/dtv-tracker-app/issues/322)). A Record's State is a lookup to an item here, and its Type comes from that item. Filled first by the Records migration (Tools, from each Record's Type and Status), then edited by the maintainer. Read by the app from Records v2 PR 1.
+Tracker resolves `Lists/States` at startup. Maintain one definition per **RecordType and Name** pair. A State can be used by many Records.
 
-**Address**: `Lists/States`. Must exist before the app starts (it looks up every list's ID by address).
+| Internal name | SharePoint type | Meaning |
+| --- | --- | --- |
+| Title | Single line of text | Readable lookup label, for example Charity Membership Accept |
+| RecordType | Choice | Type shared with the Record Type definitions |
+| Name | Single line of text | Saved State name offered in the selector, for example Accept |
+| Config | Multiple lines of text | Plain JSON text with append changes off. Contains display variants and an optional entry icon rule |
 
-| Column Name | Internal Name | Type | Required | Description |
-|------------|---------------|------|----------|-------------|
-| **Title** | Title | Single line of text | No | "{Record Type} {Name}" (e.g. *Charity Membership Accepted*), written by the migration so SharePoint's dropdowns and views read naturally; the app reads Name. Re-running the migration overwrites any Title that doesn't match |
-| **Name** | Name | Single line of text | Yes | The State's name, shown in Add and Edit |
-| **Record Type** | RecordType | Choice (every Record Type, spelt as in Records Type) | Yes | The Record Type it belongs to; the migration writes the Records Type value. Not called Type: that name clashes with SharePoint's built-in DocIcon column |
-| **Before** | | Single line of text | No | Shown up to and including the Record's Date (e.g. *Expires*); blank = Name (from PR 1) |
-| **After** | | Single line of text | No | Shown from the day after the Record's Date (e.g. *Expired*); blank = Name (from PR 1) |
-| **Order** | | Number | No | Order in the dropdown (from PR 1) |
-| **Notes hint** | | Single line of text | No | Placeholder for Notes (from PR 1) |
+The [reference definitions](features/records/states.json) show Config as an object. Store that object as JSON text in the SharePoint field. Use the target site's lookup IDs. A display change at expiry does not create another State or modify the Record.
+
+The proposed Decisions audit is independent of these two lists. It is deferred and is not a dependency for Tracker views.
 
 ---
 
@@ -364,7 +351,8 @@ Each context's variables are listed, with descriptions, in `TEMPLATE_VARIABLES` 
 3. **Profiles → Entries**: One volunteer can have many entries
 4. **Profiles → Regulars**: One volunteer can be regular for many groups
 5. **Groups → Regulars**: One group can have many regular volunteers
-6. **Profiles → Records**: One volunteer can have many consent/governance records
+6. **Profiles → Records** — one volunteer can have many items.
+7. **States → Records** — one State definition can describe many items.
 
 ---
 

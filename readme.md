@@ -47,6 +47,7 @@ The detail, including the rules agents follow, is in [AGENTS.md → How we work]
 | [docs/azure-app-service.md](docs/azure-app-service.md) | Hosting: production, preview slot, CI/CD, scheduled sync |
 | [docs/access.md](docs/access.md) | Every identity that can reach the tracker, what it can do and why; checked with `scripts/access-report.ps1` |
 | [docs/features/](docs/features/) | Feature inventory by area (auth, frontend, backend, media, taxonomy) |
+| [Records, States and Decisions](docs/features/records.md) | Agreed design, worked examples and State definitions |
 | [docs/app-dev-guidelines.md](docs/app-dev-guidelines.md) | Building Vue features — layering, components, stats pattern |
 | [docs/testing/test-strategy.md](docs/testing/test-strategy.md) | Testing approach and layers |
 | [docs/testing/full-regression.md](docs/testing/full-regression.md) | Manual test checklist before release |

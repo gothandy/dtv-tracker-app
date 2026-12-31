@@ -85,22 +85,24 @@ Volunteer profiles contain PII (name, email). Listing and export are restricted 
 | `/api/profiles` | POST | Check In+ | Create new profile |
 | `/api/profiles/export` | GET | Admin | Export profiles as CSV |
 | `/api/profiles/refresh-stats` | POST | Admin / API key | Bulk refresh pre-computed stats for all profiles |
-| `/api/profiles/records/options` | GET | Trusted | Available record types and statuses |
+| `/api/profiles/records/options` | GET | Trusted | Record Types and their configured States |
 | `/api/profiles/:slug` | GET | SS (own) / Trusted | Profile detail with entries and group hours |
 | `/api/profiles/:slug` | PATCH | Check In+ | Update profile |
 | `/api/profiles/:slug` | DELETE | Admin | Delete profile (only if no entries) |
 | `/api/profiles/:slug/regulars` | POST | Check In+ | Add as regular to group |
 | `/api/profiles/:slug/transfer` | POST | Admin | Transfer entries between profiles |
 | `/api/profiles/:id/records` | POST | Admin | Create consent/governance record |
-| `/api/profiles/:id/consent` | POST | SS (own) / Check In+ | Upsert privacy and photo consent records |
+| `/api/profiles/:id/consent` | POST | SS (own) / Check In+ | Submit Privacy and Photo consent answers |
 
 ## Records
 
-Consent and governance records are personal data. All write access is Admin-only.
+[Records](features/records.md) hold personal data. General Record editing is Admin-only. The consent form uses its own endpoint and permissions.
 
 | Endpoint | Method | Access | Description |
 |---|---|---|---|
-| `/api/records/export` | GET | Admin | Export records as CSV |
+| `/api/records` | GET | Admin | Individual Records for the Records list |
+| `/api/profiles/:id/records` | POST | Admin | Add an item to a Profile |
+| `/api/records/export` | GET | Admin | Tools summary CSV by Profile and Type |
 | `/api/records/bulk` | POST | Admin | Bulk create or update records |
 | `/api/profiles/bulk-email` | POST | Admin | Send a Profile email template to the selected profiles: `{ profileIds, templateId, preview? }` |
 | `/api/records/:id` | PATCH | Admin | Update record |
