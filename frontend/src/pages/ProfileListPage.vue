@@ -84,6 +84,7 @@ import ProfileListActions from '../components/profiles/ProfileListActions.vue'
 import ProfileListResults from '../components/profiles/ProfileListResults.vue'
 import ProfileBulkRecordsModal from './modals/ProfileBulkRecordsModal.vue'
 import type { BulkRecordPayload } from './modals/ProfileBulkRecordsModal.vue'
+import { apiErrorMessage } from '../utils/api-error'
 import ProfileBulkEmailModal from './modals/ProfileBulkEmailModal.vue'
 import type { BulkEmailPayload } from './modals/ProfileBulkEmailModal.vue'
 import ProfileBulkEntriesModal from './modals/ProfileBulkEntriesModal.vue'
@@ -169,7 +170,7 @@ async function onBulkSave(payload: BulkRecordPayload) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ profileIds: individualIds, ...payload }),
     })
-    if (!res.ok) throw new Error(`Bulk records failed (${res.status})`)
+    if (!res.ok) throw new Error(await apiErrorMessage(res, 'Failed to add Records.'))
     showBulkModal.value = false
     selected.value = []
     await store.fetch(fy.value, group.value)

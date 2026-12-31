@@ -37,7 +37,6 @@
       :working="workingAdd || workingEdit"
       :error="showAdd ? addError : editError"
       :archive-click="editingRecord && showArchive ? () => emit('viewArchive', editingRecord!) : undefined"
-      :is-current="!!editingRecord && isCurrentRecord(records, editingRecord)"
       @close="closeForms"
       @add="onAdd"
       @save="onSave"
@@ -51,7 +50,6 @@ import { ref } from 'vue'
 import type { RecordResponse } from '../../../../types/api-responses'
 import type { RecordState } from '../../../../types/record-state'
 import RecordChip from '../records/RecordChip.vue'
-import { isCurrentRecord } from '../../utils/currentRecord'
 import RecordFormModal from '../../pages/modals/RecordFormModal.vue'
 import type { RecordFormValues, RecordEditValues, SubtypeSource } from '../../../../types/record-form'
 

@@ -47,7 +47,7 @@ import { sharePoint } from '../config';
 import { requestOrigin } from '../services/request-origin';
 import { ukToday } from '../../types/uk-date';
 import { buildBadgeLookups, currentRecords, recordProfileId, recordStateName, recordsForProfile, recordType, toRecordResponse } from '../services/records';
-import { setRecordState } from '../services/record-writer';
+import { saveConsentAnswer } from '../services/record-writer';
 import { entryRecordFlags, recordFlags } from '../services/record-rules';
 import type { RecordTypeName } from '../../types/record-types';
 import { hoursInView, matchesHoursFilter, sessionsInView } from '../../types/hours';
@@ -479,8 +479,8 @@ router.post('/profiles/:id/consent', async (req: Request, res: Response) => {
     // Privacy Consent is always Accepted (backend enforces this); Photo Consent is the volunteer's choice
     const privacyType: RecordTypeName = 'Privacy Consent';
     const photoType: RecordTypeName = 'Photo Consent';
-    await setRecordState(existing, { profileId, type: privacyType, state: 'Accept', date: today }, 'refreshDate');
-    await setRecordState(existing, { profileId, type: photoType, state: photoConsent === true ? 'Accept' : 'Decline', date: today }, 'refreshDate');
+    await saveConsentAnswer(existing, { profileId, type: privacyType, state: 'Accept', date: today }, 'refreshDate');
+    await saveConsentAnswer(existing, { profileId, type: photoType, state: photoConsent === true ? 'Accept' : 'Decline', date: today }, 'refreshDate');
 
     computeAndSaveProfileStats(profileId).catch(err =>
       console.error(`[Stats] Failed targeted profile update for profile ${profileId}:`, err)

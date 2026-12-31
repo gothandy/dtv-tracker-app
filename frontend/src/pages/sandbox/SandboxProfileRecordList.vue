@@ -42,7 +42,6 @@
           :record="editing"
           :title="editing.profileName"
           :states="mockStates"
-          :is-current="isCurrentRecord(mockRecords, editing)"
           :working="false"
           @close="editing = null"
           @save="onSaveRecord(editing.id, $event)"
@@ -112,7 +111,6 @@ import RecordListResults from '../../components/records/RecordListResults.vue'
 import RecordListActions from '../../components/records/RecordListActions.vue'
 import RecordFormModal from '../modals/RecordFormModal.vue'
 import type { RecordListItemResponse } from '../../../../types/api-responses'
-import { isCurrentRecord } from '../../utils/currentRecord'
 import { pruneSelectionToVisible } from '../../utils/listSelection'
 import { usePageTitle } from '../../composables/usePageTitle'
 import DefaultLayout from '../../layouts/DefaultLayout.vue'

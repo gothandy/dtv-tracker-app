@@ -84,7 +84,6 @@ const props = defineProps<{
   states: RecordState[]
   records: SubtypeSource[]
   record?: RecordResponse
-  isCurrent?: boolean
   title?: string
   working?: boolean
   error?: string
@@ -127,13 +126,13 @@ watch(() => form.type, type => {
   Object.assign(form, initialDetails(type, ukToday()))
 })
 watch(() => form.state, state => {
-  if (saved && props.isCurrent) form.date = state === saved.stateName ? saved.date.slice(0, 10) : ukToday()
+  if (saved) form.date = state === saved.stateName ? saved.date.slice(0, 10) : ukToday()
 })
 
 function save() {
   attempted.value = true
   if (problem.value) return
-  if (saved && props.isCurrent && form.state !== saved.stateName) confirming.value = true
+  if (saved && form.state !== saved.stateName) confirming.value = true
   else submit()
 }
 
@@ -142,7 +141,7 @@ function submit() {
   const payload = { ...form, subtype: form.subtype.trim(), notes: form.notes.trim() }
   if (saved) {
     const { type, ...changes } = payload
-    emit('save', changes)
+    emit('save', { ...changes, intent: form.state === saved.stateName ? 'correction' : 'decision' })
   } else emit('add', payload)
 }
 </script>
