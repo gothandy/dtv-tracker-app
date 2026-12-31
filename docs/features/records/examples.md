@@ -11,7 +11,7 @@ Alex first accepts Photo Consent on 1 January and confirms it again on 6 May. Bo
 | 1 Jan · Eventbrite signup | 101 | Accept | 1 Jan | 1 Jan | — | Accept · Eventbrite |
 | 6 May · Tracker form | 101 | Accept | 6 May | 1 Jan | — | Accept · Tracker |
 | 7 May · same January ticket fetched again | 101 | Accept | 6 May | 1 Jan | — | None |
-| 8 May · staff record a withdrawal reported separately | 101 | Decline | 8 May | 1 Jan | 8 May | Decline · blank |
+| 8 May · staff record a withdrawal in Tracker | 101 | Decline | 8 May | 1 Jan | 8 May | Decline · Tracker |
 | 10 May · new Eventbrite booking with acceptance | 102 | Accept | 10 May | 10 May | — | Accept · Eventbrite |
 
 After 6 May, the Record alone shows both the first and latest acceptance. After withdrawal, the same Record shows when consent began and ended. The three Decisions linked to 101 still show the intervening confirmation on 6 May. The media warning applies immediately on withdrawal, including on earlier sessions. Reacceptance leaves 101 closed.
@@ -22,7 +22,7 @@ If Alex instead confirms on 6 May using a different address or accepting revised
 
 Bea is invited on 3 December, accepts on 5 December and leaves on 12 December. The same membership item moves from Invite to Accept to Remove. The member icon appears on acceptance and clears on removal. The summary after removal shows Removed. A new invitation in February is another item. Bea is still not a member until she accepts it.
 
-An Admin fixing an incorrect acceptance date edits the membership item. That correction does not mean Bea left and rejoined.
+Suppose an Admin enters 4 December by mistake and corrects it to 5 December while Bea is a member. Tracker updates the same Record and appends an Accept entry dated 5 December with Source `Edit`. The original audit entry still says 4 December. Tracker uses 5 December from the Record even if neither audit entry is available.
 
 ## First Aid
 
