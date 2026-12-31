@@ -241,6 +241,8 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 - [ ] Change State on an existing item and confirm. The same ID shows the saved State and Date. Cancelling leaves the item unchanged.
 - [ ] Add a renewed card or certificate. Verify both IDs remain available, the Profile shows the latest item and session icons respect each period. Check the [worked examples](../features/records/examples.md).
 - [ ] Select individual items for Records CSV. Verify Date, Start, End, Subtype and multiline Notes. Check the Tools summary separately.
+- [ ] Inspect Decisions in SharePoint. Add, change State and correct Notes on the same test Record. Check each entry points to that ID and captures the resulting State and Date with Source Tracker. The correction preserves Date. Earlier entries remain unchanged.
+- [ ] Confirm twice on the same day. Both genuine submissions have separate audit references. Cancelling or saving an unchanged correction adds nothing.
 - [ ] Edit Record shows Notes; a saved note shows again on reopening Edit, and clearing it saves empty
 
 ### H22. Delete record

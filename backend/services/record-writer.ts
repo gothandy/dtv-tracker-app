@@ -6,6 +6,7 @@ import type { RecordTypeName } from '../../types/record-types';
 import { ukDate } from '../../types/uk-date';
 import { recordsRepository, type RecordFields } from './repositories/records-repository';
 import { statesRepository } from './repositories/states-repository';
+import { logDecision, type DecisionSource } from './repositories/decisions-repository';
 import { currentRecord, findState, recordProfileId, recordStateName, recordType } from './records';
 
 /** Validate a manual Add or Edit against the complete item, writing only submitted fields.
@@ -87,18 +88,22 @@ export function prepareRecordEdit(
   return prepareRecordSave({ intent, record }, body, states);
 }
 
-/** The single persistence path. Retain intent even when a genuine reconfirmation
- * needs no field update, so the Decisions writer can distinguish it from a correction.
- */
-export async function saveRecord(save: RecordSave): Promise<SharePointRecord> {
+/** Audit the result only after the Record write succeeds. A same-day confirmation
+ * is a decision even when it needs no patch. An unchanged correction is a no-op. */
+export async function saveRecord(save: RecordSave, source: DecisionSource = 'Tracker'): Promise<SharePointRecord> {
   const { fields, state, date } = save;
+  let saved: SharePointRecord;
   if (save.intent === 'add') {
     const values = { ...fields, ProfileLookupId: save.profileId, StateLookupId: state.id, Date: date };
     const id = await recordsRepository.create(values);
-    return { ID: id, ...values, State: state } as SharePointRecord;
+    saved = { ID: id, ...values, State: state } as SharePointRecord;
+  } else {
+    if (Object.keys(fields).length) await recordsRepository.update(save.record.ID, fields);
+    else if (save.intent === 'correction') return save.record;
+    saved = { ...save.record, ...fields, State: state };
   }
-  if (Object.keys(fields).length) await recordsRepository.update(save.record.ID, fields);
-  return { ...save.record, ...fields, State: state };
+  await logDecision(saved.ID, state.id, date, source);
+  return saved;
 }
 
 /** The bulk form has no item picker. Only an unambiguous existing item can be updated. */
@@ -136,18 +141,18 @@ export function prepareBulkRecords(
 export async function saveConsentAnswer(
   records: SharePointRecord[],
   values: { profileId: number; type: RecordTypeName; state: string; date: string },
-  sameState: 'refreshDate' | 'leave',
+  source: DecisionSource,
 ): Promise<'created' | 'updated' | 'unchanged'> {
   const current = currentRecord(records, values.profileId, values.type);
   const matching = current && recordStateName(current) === values.state;
-  if (matching && sameState === 'leave') return 'unchanged';
+  if (matching && source === 'Eventbrite') return 'unchanged';
   const target: Target = matching ? { intent: 'decision', record: current } : { intent: 'add', profileId: values.profileId };
   const date = values.date.includes('T') ? ukDate(new Date(values.date)) : values.date;
   const save = prepareRecordSave(target, { ...values, date }, await statesRepository.getStates());
   if (typeof save === 'string') throw new Error(save);
   // Preserve the submitted instant in SharePoint. Readers compare UK calendar days.
   if (save.intent === 'decision') save.fields.Date = values.date;
-  const saved = await saveRecord({ ...save, date: values.date });
+  const saved = await saveRecord({ ...save, date: values.date }, source);
   saved.Date = date;
   if (save.intent === 'add') {
     records.push(saved);

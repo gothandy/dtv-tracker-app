@@ -479,8 +479,8 @@ router.post('/profiles/:id/consent', async (req: Request, res: Response) => {
     // Privacy Consent is always Accepted (backend enforces this); Photo Consent is the volunteer's choice
     const privacyType: RecordTypeName = 'Privacy Consent';
     const photoType: RecordTypeName = 'Photo Consent';
-    await saveConsentAnswer(existing, { profileId, type: privacyType, state: 'Accept', date: today }, 'refreshDate');
-    await saveConsentAnswer(existing, { profileId, type: photoType, state: photoConsent === true ? 'Accept' : 'Decline', date: today }, 'refreshDate');
+    await saveConsentAnswer(existing, { profileId, type: privacyType, state: 'Accept', date: today }, 'Tracker');
+    await saveConsentAnswer(existing, { profileId, type: photoType, state: photoConsent === true ? 'Accept' : 'Decline', date: today }, 'Tracker');
 
     computeAndSaveProfileStats(profileId).catch(err =>
       console.error(`[Stats] Failed targeted profile update for profile ${profileId}:`, err)

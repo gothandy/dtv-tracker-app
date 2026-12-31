@@ -285,16 +285,25 @@ The [reference definitions](features/records/states.json) show Config as an obje
 
 ## 6c. Decisions List
 
-Target schema for `Lists/Decisions`. **Audit only.** Tracker appends an entry for each new Record, reconfirmation, State change or correction. Staff investigate directly in SharePoint. Tracker derives the item's facts from [Records and States](features/records.md#decisions-and-audit) alone. It never uses Decisions to determine what to display, save or import.
+**Audit only.** Tracker appends an entry to `Lists/Decisions` for each new Record, reconfirmation, State change or saved correction. Staff investigate directly in SharePoint. Tracker derives the item's facts from [Records and States](features/records.md#decisions-and-audit) alone. It never uses Decisions to determine what to display, save or import.
 
 | Field | SharePoint type | Meaning |
 | --- | --- | --- |
-| Record | Lookup to Records | Required. The item to which this decision applies |
-| State | Lookup to States | Required. The Record's State after this save |
+| Title | Built-in single line of text | Indexed with unique values enforced. Tracker assigns a fresh reference for each entry and reuses it only for an audit retry. Optional for direct entry |
+| Record | Single lookup to Records → ID | Required. The item to which this decision applies |
+| State | Single lookup to States → Title | Required. The Record's State after this save |
 | Date | Date and Time | Required. The Record's decision Date after this save, which may precede SharePoint Created |
 | Source | Single line of text | `Tracker` for changes made in Tracker, including corrections. `Eventbrite` for Eventbrite answers. Direct SharePoint entries can leave this blank |
 
 Use the linked Record for Terms and Email. SharePoint supplies Created and Created By automatically. Neither identifies the submission source. Keep Eventbrite retry information outside this list.
+
+### Checking and recovering an audit write
+
+From the configured Tracker installation, run `node dist/backend/services/retry-decision.js --check` to verify the column definitions and lookup targets without reading audit entries. Tracker discovers list addresses at startup. Restart it if the list was created after startup.
+
+If the audit write fails or times out, Tracker keeps the saved Record. Look for `[Decisions] Retry:` in the server log. Copy the JSON after that label unchanged, including the site and Title. In the same environment run `node dist/backend/services/retry-decision.js '<JSON>'` with that object as one argument. This submits only the original audit entry. Never resubmit the form or rerun an import to repair an audit gap.
+
+If SharePoint reports a duplicate Title, check the matching entry directly in SharePoint. A lost response can leave a successful write unconfirmed. Keep the original reference to prevent duplicates.
 
 ---
 

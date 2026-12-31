@@ -6,7 +6,9 @@ vi.mock('./repositories/records-repository', () => ({
 vi.mock('./repositories/states-repository', () => ({
   statesRepository: { getStates: vi.fn() },
 }))
+vi.mock('./repositories/decisions-repository', () => ({ logDecision: vi.fn() }))
 
+import { logDecision } from './repositories/decisions-repository'
 import { recordsRepository } from './repositories/records-repository'
 import { statesRepository } from './repositories/states-repository'
 import { prepareRecordSave, prepareRecordEdit, prepareBulkRecords, saveRecord, saveConsentAnswer, recordDetails } from './record-writer'
@@ -45,6 +47,7 @@ describe('Record save intent', () => {
     const created = await saveRecord(plan)
     expect(recordsRepository.create).toHaveBeenCalledWith({ ProfileLookupId: 10, StateLookupId: 1, Date: date })
     expect(created).toMatchObject({ ID: 50, State: states[0] })
+    expect(logDecision).toHaveBeenCalledExactlyOnceWith(50, 1, date, 'Tracker')
   })
 
   it('keeps the selected award and its details when the State changes', async () => {
@@ -53,6 +56,7 @@ describe('Record save intent', () => {
     const result = await saveRecord(plan)
     expect(result).toMatchObject({ ...award, StateLookupId: 4, State: states[3], Date: date })
     expect(recordsRepository.update).toHaveBeenCalledWith(7, { StateLookupId: 4, Date: date })
+    expect(logDecision).toHaveBeenCalledExactlyOnceWith(7, 4, date, 'Tracker')
     expect(recordsRepository.create).not.toHaveBeenCalled()
   })
 
@@ -61,6 +65,7 @@ describe('Record save intent', () => {
     expect(plan.intent).toBe('correction')
     expect((await saveRecord(plan)).Date).toBe(award.Date)
     expect(recordsRepository.update).toHaveBeenCalledWith(7, { StateLookupId: 4 })
+    expect(logDecision).toHaveBeenCalledExactlyOnceWith(7, 4, award.Date, 'Tracker')
   })
 
   it('treats partial edits as corrections and only patches changed fields', async () => {
@@ -68,12 +73,35 @@ describe('Record save intent', () => {
     expect(plan.intent).toBe('correction')
     await saveRecord(plan)
     expect(recordsRepository.update).toHaveBeenCalledWith(7, { Notes: '' })
+    expect(logDecision).toHaveBeenCalledExactlyOnceWith(7, 3, award.Date, 'Tracker')
+  })
+
+  it('audits the corrected date, keeping the same State', async () => {
+    await saveRecord(valid(prepareRecordEdit(award, { date }, states)))
+    expect(logDecision).toHaveBeenCalledExactlyOnceWith(7, 3, date, 'Tracker')
+  })
+
+  it('leaves a no-op correction out of the audit', async () => {
+    await saveRecord(valid(prepareRecordEdit(award, { notes: award.Notes }, states)))
+    expect(recordsRepository.update).not.toHaveBeenCalled()
+    expect(logDecision).not.toHaveBeenCalled()
+  })
+
+  it('never audits a failed Record write', async () => {
+    vi.mocked(recordsRepository.create).mockRejectedValueOnce(new Error('Create failed'))
+    vi.mocked(recordsRepository.update).mockRejectedValueOnce(new Error('Update failed'))
+    const add = valid(prepareRecordSave({ intent: 'add', profileId: 10 },
+      { type: 'Photo Consent', state: 'Accept', date }, states))
+    await expect(saveRecord(add)).rejects.toThrow('Create failed')
+    await expect(saveRecord(valid(prepareRecordEdit(award, { notes: 'Corrected' }, states)))).rejects.toThrow('Update failed')
+    expect(logDecision).not.toHaveBeenCalled()
   })
 
   it('preserves decision intent on a same-day reconfirmation even without a field change', async () => {
     const plan = valid(prepareRecordEdit(award, { intent: 'decision', state: 'Request', date: award.Date }, states))
     expect(plan.intent).toBe('decision')
     await saveRecord(plan)
+    expect(logDecision).toHaveBeenCalledExactlyOnceWith(7, 3, award.Date, 'Tracker')
     expect(recordsRepository.update).not.toHaveBeenCalled()
     expect(recordsRepository.create).not.toHaveBeenCalled()
   })
@@ -105,6 +133,7 @@ describe('Bulk Add preflight', () => {
     const plans = valid(prepareBulkRecords([10, '10'], { type: 'DofE', state: 'Approve', date }, [award], states))
     expect(plans).toHaveLength(1)
     expect(await saveRecord(plans[0])).toMatchObject({ ID: 7, Subtype: 'Bronze', StateLookupId: 4 })
+    expect(logDecision).toHaveBeenCalledExactlyOnceWith(7, 4, date, 'Tracker')
   })
 
   it('does not guess between Bronze and Silver', () => {
@@ -117,12 +146,14 @@ describe('consent collector compatibility', () => {
   it('returns a UK calendar day in the batch and keeps the submitted timestamp on write', async () => {
     const rows = [record(1, 11, 'Accept')]
     const values = { profileId: 10, type: 'Photo Consent' as const, state: 'Accept', date: '2026-07-01T23:30:00Z' }
-    expect(await saveConsentAnswer(rows, values, 'leave')).toBe('created')
+    expect(await saveConsentAnswer(rows, values, 'Eventbrite')).toBe('created')
     expect(rows[1].Date).toBe('2026-07-02')
     expect(recordsRepository.create).toHaveBeenCalledWith({ ProfileLookupId: 10, StateLookupId: 1, Date: values.date })
-    expect(await saveConsentAnswer(rows, values, 'leave')).toBe('unchanged')
+    expect(await saveConsentAnswer(rows, values, 'Eventbrite')).toBe('unchanged')
+    expect(logDecision).toHaveBeenCalledExactlyOnceWith(50, 1, values.date, 'Eventbrite')
     expect(recordsRepository.create).toHaveBeenCalledTimes(1)
-    expect(await saveConsentAnswer(rows, { ...values, date }, 'refreshDate')).toBe('updated')
+    expect(await saveConsentAnswer(rows, { ...values, date }, 'Tracker')).toBe('updated')
+    expect(logDecision).toHaveBeenLastCalledWith(50, 1, date, 'Tracker')
     expect(recordsRepository.update).toHaveBeenCalledWith(50, { Date: date })
   })
 })
