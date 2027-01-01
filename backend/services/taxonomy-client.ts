@@ -5,7 +5,8 @@
  * Depends on SharePointClient for authentication and base Graph API access.
  */
 
-import { httpClient } from './http-client';
+import { sharePoint, siteSlotName } from '../config';
+import { httpClient, TermStoreError } from './http-client';
 import { SharePointClient, sharePointClient } from './sharepoint-client';
 
 // Term set trees must not be flushed by data writes (which call clearCache()).
@@ -17,6 +18,8 @@ const treeCache = new Map<string, { tree: any[]; fetchedAt: number }>();
 
 export class TaxonomyClient {
   private sp: SharePointClient;
+  private nextComparison = 0;
+  private comparison?: Promise<{ url: string; terms: any[] } | undefined>;
   // Caches the hidden companion field name for each taxonomy column (never changes after creation)
   private hiddenFieldCache = new Map<string, string>();
 
@@ -48,18 +51,56 @@ export class TaxonomyClient {
     }
 
     const token = await this.sp.getAccessToken();
-    const rootUrl = `https://graph.microsoft.com/beta/termStore/sets/${termSetId}/children`;
-    const rootResponse = await httpClient.get(rootUrl, { headers: { 'Authorization': `Bearer ${token}` } });
-    const rootTerms = rootResponse.data.value || [];
+    let setUrl = `https://graph.microsoft.com/beta/termStore/sets/${termSetId}`;
+    const headers = { Authorization: `Bearer ${token}` };
+    let rootTerms: any[];
+    try {
+      const response = await httpClient.get(setUrl + '/children', { headers });
+      rootTerms = response.data.value || [];
+    } catch (error) {
+      // Temporary #336 comparison. Never use another site's ID or change production's lookup.
+      if (!(error instanceof TermStoreError) || error.detail.status !== 404 ||
+          siteSlotName() !== 'Preview3' || termSetId !== sharePoint.site.tagsTermSetId) throw error;
+      if (!this.comparison && Date.now() >= this.nextComparison) {
+        this.nextComparison = Date.now() + 60_000;
+        this.comparison = this.comparePreviewRoots(termSetId, token)
+          .finally(() => { this.comparison = undefined; });
+      }
+      const match = await this.comparison;
+      if (!match) throw error;
+      this.nextComparison = 0;
+      setUrl = match.url;
+      rootTerms = match.terms;
+    }
     console.log(`[TermSet] ${rootTerms.length} root terms, fetching full tree...`);
 
-    const tree = await this.fetchTermChildren(termSetId, rootTerms, token);
+    const tree = await this.fetchTermChildren(setUrl, rootTerms, token);
     treeCache.set(termSetId, { tree, fetchedAt: Date.now() });
     return tree;
   }
 
+  private async comparePreviewRoots(termSetId: string, token: string) {
+    const siteId = await this.sp.getSiteId();
+    const headers = { Authorization: `Bearer ${token}` };
+    const results = await Promise.all(['v1.0', 'beta'].map(async version => {
+      const url = `https://graph.microsoft.com/${version}/sites/${siteId}/termStore/sets/${termSetId}`;
+      try {
+        const response = await httpClient.get(url + '/children', { headers, timeout: 8000, maxRedirects: 0 });
+        const terms = response.data?.value;
+        return { url, terms: Array.isArray(terms) ? terms : [], summary: { version, status: response.status } };
+      } catch (failure) {
+        const detail = failure instanceof TermStoreError ? failure.detail : undefined;
+        return { url, terms: [], summary: { version, status: detail?.status ?? 'failed', code: detail?.code } };
+      }
+    }));
+    console.log('[TermSet] Preview3 comparison', JSON.stringify({
+      original: 404, site: results.map(({ summary, terms }) => ({ ...summary, roots: terms.length })),
+    }));
+    return results.find(result => result.terms.length > 0);
+  }
+
   private async fetchTermChildren(
-    termSetId: string,
+    setUrl: string,
     terms: any[],
     token: string
   ): Promise<{ label: string; id: string; children?: any[] }[]> {
@@ -68,12 +109,12 @@ export class TaxonomyClient {
       const label: string = defaultLabel?.name ?? 'Unknown';
       const node: { label: string; id: string; children?: any[] } = { label, id: term.id };
 
-      const childUrl = `https://graph.microsoft.com/beta/termStore/sets/${termSetId}/terms/${term.id}/children`;
+      const childUrl = `${setUrl}/terms/${term.id}/children`;
       const childResponse = await httpClient.get(childUrl, { headers: { 'Authorization': `Bearer ${token}` } });
       const children = childResponse.data.value || [];
 
       if (children.length > 0) {
-        node.children = await this.fetchTermChildren(termSetId, children, token);
+        node.children = await this.fetchTermChildren(setUrl, children, token);
       }
 
       return node;
