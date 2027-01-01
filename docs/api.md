@@ -150,7 +150,7 @@ All write endpoints also accept `X-Api-Key` authentication for the scheduled Azu
 | `/api/eventbrite/nightly-update` | POST | Admin / API key | Full nightly run: sync, stats refresh, backup, cache warmup |
 | `/api/eventbrite/sync-sessions` | POST | Admin / API key | Sync Eventbrite events → sessions |
 | `/api/eventbrite/sync-attendees` | POST | Admin / API key | Match Eventbrite attendees to profiles and entries for today and future sessions. |
-| `/api/eventbrite/sync-consent` | POST | Admin / API key | Fetch bookings independently for the same period. Apply consent in booking order across sessions using existing entry links. |
+| `/api/eventbrite/sync-consent` | POST | Admin / API key | Fetch bookings independently for the same period. Apply consent in booking order across sessions using existing entry links or finding or creating a Profile when there is no entry. |
 | `/api/eventbrite/unmatched-events` | GET | Trusted | Live Eventbrite events not linked to a session (and not in a series linked to a group): `eventId`, `name`, `date`, `time`, `length`, `summary`, `seriesId` (set for events with several dates). Used by the Admin page and *Add from Eventbrite* |
 | `/api/eventbrite/event-config-check` | GET | Trusted | Check event config (child ticket, consent questions) |
 

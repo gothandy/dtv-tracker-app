@@ -103,17 +103,20 @@ function liveEventbriteSessions(sessions: SharePointSession[]) {
 async function runSyncConsent() {
   const sessions = liveEventbriteSessions(validateArray(await sessionsRepository.getAll(), validateSession, 'Session'));
   const entries = validateArray(await entriesRepository.getAll(), validateEntry, 'Entry');
+  const profiles = validateArray(await profilesRepository.getAll(), validateProfile, 'Profile');
   const submissions: ConsentSubmission[] = [];
+  let newProfiles = 0;
   let unmatched = 0;
   for (const session of sessions) {
     const attendees = await getAttendees(session.EventbriteEventID!);
     const links = entries.filter(e => safeParseLookupId(e[SESSION_LOOKUP]) === session.ID);
-    const matches = matchConsentSubmissions(attendees, links);
+    const matches = await matchConsentSubmissions(attendees, links, profiles);
+    newProfiles += matches.newProfiles;
     submissions.push(...matches.submissions);
     unmatched += matches.unmatched;
   }
   const result = await applyConsentSubmissions(submissions, await recordsRepository.getAll());
-  return { sessionsProcessed: sessions.length, unmatched, ...result };
+  return { sessionsProcessed: sessions.length, newProfiles, unmatched, ...result };
 }
 
 async function runSyncAttendees(): Promise<SyncAttendeesResult> {
@@ -205,7 +208,7 @@ async function handleNightlyUpdate(req: Request, res: Response): Promise<void> {
     const parts = [
       `${sessionResult.totalEvents} events, ${sessionResult.matchedEvents} matched, ${sessionResult.newSessions} new sessions / ${attendeeResult.sessionsProcessed} sessions`,
       `${attendeeResult.newProfiles} new profiles, ${attendeeResult.newEntries} new entries, ${attendeeResult.cancelledEntries} cancelled`,
-      `Consent: ${consent.newRecords} created, ${consent.updatedRecords} updated, ${consent.unmatched} unmatched`,
+      `Consent: ${consent.newProfiles} new profiles, ${consent.newRecords} created, ${consent.updatedRecords} updated, ${consent.unmatched} unmatched`,
       `Profile stats: ${profileStatsResult.updated}/${profileStatsResult.total} updated${profileStatsResult.errors.length ? `, ${profileStatsResult.errors.length} error(s)` : ''}${profileIdsStr}`,
       `Session stats: ${sessionStatsResult.updated}/${sessionStatsResult.total} updated${sessionStatsResult.errors.length ? `, ${sessionStatsResult.errors.length} error(s)` : ''}${sessionIdsStr}`,
       backupResult.updated.length ? `Backup: ${backupResult.updated.join(', ')} updated` : 'Backup: no changes',

@@ -8,6 +8,8 @@ vi.mock('./repositories/states-repository', () => ({
 }))
 vi.mock('./repositories/decisions-repository', () => ({ logDecision: vi.fn() }))
 
+vi.mock('./repositories/profiles-repository', () => ({ profilesRepository: { create: vi.fn(), updateFields: vi.fn() } }))
+import { profilesRepository } from './repositories/profiles-repository'
 import { logDecision } from './repositories/decisions-repository'
 import { recordsRepository } from './repositories/records-repository'
 import { statesRepository } from './repositories/states-repository'
@@ -291,14 +293,26 @@ describe('Eventbrite consent import order', () => {
     expect(rows[1]).toMatchObject({ End: '2026-07-02', Date: late.created, State: { name: 'Decline' } })
     expect(logDecision).toHaveBeenCalledTimes(4)
   })
+  it('creates a missing Profile only once across bookings without any saved Entry', async () => {
+    vi.mocked(profilesRepository.create).mockResolvedValue(91)
+    const profiles: any[] = []
+    const first = await matchConsentSubmissions([early], [], profiles)
+    const second = await matchConsentSubmissions([late], [], profiles)
+    expect(first.newProfiles).toBe(1)
+    expect(second.newProfiles).toBe(0)
+    expect(second.submissions[0].profileId).toBe(91)
+    expect(profilesRepository.create).toHaveBeenCalledTimes(1)
+    expect(recordsRepository.create).not.toHaveBeenCalled()
+  })
   it('defers consent until every session is matched and applies bookings chronologically across sessions', async () => {
     const match = (attendee: typeof early) => matchConsentSubmissions([attendee],
-      [{ EventbriteAttendeeID: attendee.id, ProfileLookupId: '11' } as any])
-    const first = match(late)
-    const second = match(early)
-    expect(matchConsentSubmissions([early], [])).toEqual({ submissions: [], unmatched: 1 })
+      [{ EventbriteAttendeeID: attendee.id, ProfileLookupId: '11' } as any], [])
+    const first = await match(late)
+    const second = await match(early)
+    expect(await matchConsentSubmissions([{ ...early, created: '' }], [], [])).toMatchObject({ submissions: [], unmatched: 1 })
     const link = { EventbriteAttendeeID: early.id, ProfileLookupId: '11' } as any
-    expect(matchConsentSubmissions([early], [link, link])).toEqual({ submissions: [], unmatched: 1 })
+    expect(await matchConsentSubmissions([early], [link, link], [])).toMatchObject({ submissions: [], unmatched: 1 })
+    expect(profilesRepository.create).not.toHaveBeenCalled()
     expect(recordsRepository.create).not.toHaveBeenCalled()
     expect(logDecision).not.toHaveBeenCalled()
     const submissions = [...first.submissions, ...second.submissions]
