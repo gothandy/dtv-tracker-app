@@ -113,17 +113,16 @@ Tags are stored in a **Managed Metadata column** (`Metadata`) on the Sessions li
 
 - **Reads**: fetches `Sessions.Metadata` field via Graph API; extracts labels via `extractMetadataTags()`
 - **Writes**: via the hidden companion field (see below) — no extra permissions needed
-- **Taxonomy**: reads from Term Store via `GET /api/tags/taxonomy` → `sharePointClient.getTermSetTree()`
+- **Taxonomy**: reads from Term Store via `GET /api/tags/taxonomy` → `taxonomyClient.getTermSetTree()`
 
 #### Write mechanism — hidden companion field (Graph API)
 The Graph API `/items/{id}/fields` PATCH **rejects all direct writes** to Managed Metadata fields (400 "Invalid request" for every format). The workaround: every taxonomy column has a hidden companion field whose `displayName` is `{ColumnName}_0` and whose Graph API `name` is a GUID-like string (e.g. `g66e7e4fecb04f258f5225e97aa70a86`). Writing to this hidden field with the SharePoint taxonomy string format `-1;#Label|TermGuid;-1;#Label2|TermGuid2` updates the MM column natively — no extra permissions or SharePoint REST API needed. The hidden field name is discovered at runtime via `GET /columns?expand=hidden` and cached in memory.
 
-#### Term Store API notes (discovered during implementation)
-- Requires `TermStore.ReadWrite.All` application permission on the Azure app registration (with admin consent)
-- Must use the **beta** Graph API endpoint — v1.0 term store access is not available without specific configuration
-- `$expand=children` is **silently ignored** on `/sets/{id}/children` in the beta API
-- Children must be fetched recursively: `GET /beta/termStore/sets/{setId}/terms/{termId}/children`
-- Terms only expose: `id`, `labels`, `descriptions`, `createdDateTime`, `lastModifiedDateTime` — no `parent`, no `isDeprecated`
+#### Term Store reads
+
+- Use `GET /v1.0/sites/{siteId}/termStore/sets/{setId}/children` and append `/terms/{termId}/children` to the set URL for each descendant lookup. Use the configured site's Graph ID throughout.
+- Tracker uses `TermStore.Read.All`. Preview verified these reads with app credentials, although [Microsoft's endpoint documentation](https://learn.microsoft.com/graph/api/termstore-term-list-children?view=graph-rest-1.0) lists application access as unsupported.
+- Production owns the site-level group. Follow [SharePoint setup](../sharepoint-setup.md) to share it with a restored Preview site.
 - `$expand=termColumn` is not supported on either v1.0 or beta columns endpoint — term set ID is fixed in `backend/config.ts`
 
 #### Configuration

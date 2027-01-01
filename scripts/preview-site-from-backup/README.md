@@ -43,7 +43,8 @@ If it warns that a version is already installed under `C:\Program Files\SharePoi
    ./set-app-access.ps1 -Slot Preview -ClientId <DTV Tracker (Preview) client ID>
    ```
 6. **Trim who can open it in SharePoint.** A restore copies the live site's member permissions too, so the live team (`team.tracker`, usually inside *Tracker Members*) and anyone else with access to live can open the copy directly, whatever the app allows. In *Site → Settings → Site permissions*, leave only the testers.
-7. **Point the slot at it:** set the slot's `TRACKER_SHAREPOINT_SITE_URL` to `https://dtvolunteers.sharepoint.com/sites/tracker-preview` (Azure: DTVTrackerApp → preview slot → Environment variables), and the same in your local `.env`.
+7. **Share the tag dictionary.** Add the restored site URL to the production term group’s read-only **Site Collection Access**. Follow [SharePoint setup](../../docs/sharepoint-setup.md) and verify the trail charts and session filter after switching the slot.
+8. **Point the slot at it:** set the slot's `TRACKER_SHAREPOINT_SITE_URL` to `https://dtvolunteers.sharepoint.com/sites/tracker-preview` (Azure: DTVTrackerApp → preview slot → Environment variables), and the same in your local `.env`.
 
 The Graph scripts (steps 1 and 5) need the Microsoft Graph module, as `../grant-site-access.ps1` does: `Install-Module Microsoft.Graph.Sites, Microsoft.Graph.Applications -Scope CurrentUser`. The first `restore-site.ps1` asks you to consent to the Graph command-line tools' BackupRestore permissions, for your own sign-in only.
 
