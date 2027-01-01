@@ -10,7 +10,8 @@ import { TaxonomyClient } from './taxonomy-client';
 const originalAdapter = httpClient.defaults.adapter;
 const requestId = '01234567-89ab-cdef-0123-456789abcdef';
 const marker = 'SENSITIVE_FIXTURE';
-const root = 'https://graph.microsoft.com/beta/termStore/sets/' + requestId + '/children';
+const site = `dtvolunteers.sharepoint.com,${requestId},${requestId}`;
+const root = `https://graph.microsoft.com/v1.0/sites/${site}/termStore/sets/${requestId}/children`;
 
 afterEach(() => {
   httpClient.defaults.adapter = originalAdapter;
@@ -38,6 +39,7 @@ describe('HTTP failure handling', () => {
     vi.stubEnv('TRACKER_SHAREPOINT_SITE_URL', 'https://dtvolunteers.sharepoint.com/sites/tracker');
     const sp = new SharePointClient();
     vi.spyOn(sp, 'getAccessToken').mockResolvedValue(marker);
+    vi.spyOn(sp, 'getSiteId').mockResolvedValue(site);
     const client = new TaxonomyClient(sp);
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     httpClient.defaults.adapter = failure(404, { error: { code: 'itemNotFound', message: 'Term set not found.', details: marker } });
@@ -53,44 +55,28 @@ describe('HTTP failure handling', () => {
     });
   });
 
-  it.each(['v1.0', 'beta', 'neither'])('compares Preview3 reads safely when %s can see Location', async available => {
-    vi.stubEnv('TRACKER_SHAREPOINT_SITE_URL', 'https://dtvolunteers.sharepoint.com/sites/tracker-preview3');
+  it.each(['tracker', 'tracker-preview3'])('reads the complete tree through the configured %s site and caches it', async name => {
+    vi.stubEnv('TRACKER_SHAREPOINT_SITE_URL', 'https://dtvolunteers.sharepoint.com/sites/' + name);
     const sp = new SharePointClient();
-    const site = `dtvolunteers.sharepoint.com,${requestId},${requestId}`;
+    const siteId = name === 'tracker' ? site : site.replace(requestId, '11111111-2222-3333-4444-555555555555');
     vi.spyOn(sp, 'getAccessToken').mockResolvedValue(marker);
-    vi.spyOn(sp, 'getSiteId').mockResolvedValue(site);
+    vi.spyOn(sp, 'getSiteId').mockResolvedValue(siteId);
     const client = new TaxonomyClient(sp);
-    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    const id = sharePoint.site.tagsTermSetId;
+    const base = `https://graph.microsoft.com/v1.0/sites/${siteId}/termStore/sets/${sharePoint.site.tagsTermSetId}`;
+    const child = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
     const urls: string[] = [];
-    const missing = failure(404, { error: { code: 'itemNotFound', message: 'Bearer ' + marker } });
     httpClient.defaults.adapter = async config => {
-      const url = config.url!;
-      urls.push(url);
-      if (!url.includes('/sites/')) return missing(config);
-      if (available === 'neither' || (available === 'beta' && url.includes('/v1.0/'))) {
-        return failure(403, { error: { code: 'accessDenied', message: marker } })(config);
-      }
-      const value = url.includes('/terms/') ? [] : [{ id: requestId, labels: [{ name: 'DH' }] }];
-      return { status: 200, data: { value }, config, headers: {}, statusText: marker };
+      urls.push(config.url!);
+      const value = urls.length === 1 ? [{ id: requestId, labels: [{ name: 'DH' }] }]
+        : urls.length === 2 ? [{ id: child, labels: [{ name: 'Cougar' }] }] : [];
+      return { status: 200, data: { value }, config, headers: {}, statusText: 'OK' };
     };
-    const base = (version: string) => `https://graph.microsoft.com/${version}/sites/${site}/termStore/sets/${id}`;
     try {
-      if (available === 'neither') {
-        await expect(client.getTermSetTree(id)).rejects.toThrow('status code 404');
-        await expect(client.getTermSetTree(id)).rejects.toThrow('status code 404');
-        expect(urls.filter(u => u.includes('/sites/'))).toHaveLength(2);
-        expect(inspect(log.mock.calls)).toContain('accessDenied');
-      } else {
-        expect(await client.getTermSetTree(id)).toEqual([{ id: requestId, label: 'DH' }]);
-        await client.getTermSetTree(id);
-        expect(urls).toEqual([root.replace(requestId, id), base('v1.0') + '/children',
-          base('beta') + '/children', base(available) + '/terms/' + requestId + '/children']);
-        expect(sp.getAccessToken).toHaveBeenCalledOnce();
-      }
+      const tree = await client.getTermSetTree(sharePoint.site.tagsTermSetId);
+      expect(tree).toEqual([{ id: requestId, label: 'DH', children: [{ id: child, label: 'Cougar' }] }]);
+      await client.getTermSetTree(sharePoint.site.tagsTermSetId);
+      expect(urls).toEqual([base + '/children', base + '/terms/' + requestId + '/children', base + '/terms/' + child + '/children']);
       expect(sp.getSiteId).toHaveBeenCalledOnce();
-      expect(log.mock.calls[0][0]).toContain('Preview3 comparison');
-      expect(inspect(log.mock.calls)).not.toMatch(/SENSITIVE_FIXTURE|Authorization|config|sharepoint\.com/);
     } finally {
       client.clearTreeCache();
     }
