@@ -5,10 +5,14 @@ import { mapClientCredentialsAuthError } from './entra-auth-errors';
 // include credentials, signed URLs and bodies, even after an ordinary GET.
 export const httpClient = axios.create();
 
-class TermStoreError extends Error {
-  constructor(message: string, readonly diagnostic: string) {
+export class TermStoreError extends Error {
+  constructor(message: string, readonly detail: {
+    operation: string; status?: number; code?: string; message?: string; requestId?: string;
+  }) {
     super(message);
   }
+
+  get diagnostic() { return JSON.stringify(this.detail); }
 }
 
 /** Only the server log receives the diagnostic. Routes return the generic message. */
@@ -40,19 +44,19 @@ httpClient.interceptors.response.use(undefined, (failure: unknown) => {
   }
 
   const message = status ? 'Request failed with status code ' + status : 'HTTP request failed';
-  const termRequest = /^https:\/\/graph\.microsoft\.com\/beta\/termStore\/sets\/[\da-f-]+\/(terms\/[\da-f-]+\/)?children$/i.exec(url);
+  const termRequest = /^https:\/\/graph\.microsoft\.com\/(?:beta|(?:beta|v1\.0)\/sites\/[\w.-]+,[\da-f-]+,[\da-f-]+)\/termStore\/sets\/[\da-f-]+\/(terms\/[\da-f-]+\/)?children$/i.exec(url);
   if (termRequest && config?.method === 'get') {
     const graph = response?.data?.error;
     const id = response?.headers?.['request-id'] ?? graph?.innerError?.['request-id'];
     const code = graph?.code ?? failure.code;
     const bearer = String(config.headers?.Authorization ?? '').replace(/^Bearer\s+/i, '');
-    throw new TermStoreError(message, JSON.stringify({
+    throw new TermStoreError(message, {
       operation: termRequest[1] ? 'children' : 'roots',
       status,
       code: typeof code === 'string' && /^[\w.-]{1,64}$/.test(code) && code !== bearer ? code : undefined,
       message: termMessage(graph?.message, bearer),
       requestId: typeof id === 'string' && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id) ? id : undefined,
-    }));
+    });
   }
 
   // Keep the status and numeric delay used for missing items, throttling
