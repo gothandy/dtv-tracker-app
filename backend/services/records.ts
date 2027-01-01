@@ -4,6 +4,7 @@
  * with their State attached; nothing else reads the Records Type or Status columns.
  */
 
+import { ukDate } from '../../types/uk-date';
 import { recordFormOptions, subtypeSuggestions, type SubtypeSource } from '../../types/record-form';
 import { SharePointRecord } from '../../types/sharepoint';
 import { RULE_STATES, type RecordTypeName } from '../../types/record-types';
@@ -36,12 +37,20 @@ export function recordsForProfile(records: SharePointRecord[], profileId: number
   return records.filter(r => recordProfileId(r) === profileId);
 }
 
-/** Orders Records oldest first: by Date (a blank Date is the earliest), then by ID. */
+/** Present a decision instant as a UK day without losing its time in storage. */
+export function recordDay(value?: string): string {
+  if (!value) return '';
+  return value.includes('T') ? ukDate(new Date(value)) : value;
+}
+
+/** Calendar-only dates are the start of the UK day. Break exact ties by ID. */
 function compareRecords(a: SharePointRecord, b: SharePointRecord): number {
-  const da = (a.Date ?? '').substring(0, 10);
-  const db = (b.Date ?? '').substring(0, 10);
+  const da = recordDay(a.Date);
+  const db = recordDay(b.Date);
   if (da !== db) return da < db ? -1 : 1;
-  return a.ID - b.ID;
+  const ta = a.Date?.includes('T') ? Date.parse(a.Date) : 0;
+  const tb = b.Date?.includes('T') ? Date.parse(b.Date) : 0;
+  return ta - tb || a.ID - b.ID;
 }
 
 /** The Profile's current Record of this Type: the latest by Date, then the higher ID (#322 §1). */
@@ -96,7 +105,8 @@ export function toRecordResponse(record: SharePointRecord, onDate: string): Reco
     start: record.Start || undefined,
     end: record.End || undefined,
     subtype: record.Subtype || undefined,
-    date: record.Date || '',
+    date: recordDay(record.Date),
+    ...(record.Date?.includes('T') ? { decisionTime: Date.parse(record.Date) } : {}),
     notes: record.Notes || undefined,
   };
 }

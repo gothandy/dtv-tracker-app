@@ -259,7 +259,7 @@ Each row in `Lists/Records` represents one item belonging to a Profile. See [Rec
 | Title | Single line of text | Built-in SharePoint label |
 | Profile | Lookup to Profiles | Volunteer who owns this item. Graph field `ProfileLookupId` |
 | State | Lookup to States | Current State and its Type. Graph field `StateLookupId` |
-| Date | Date and Time | Date of the decision establishing or reconfirming the saved State, read as a UK calendar date |
+| Date | Date and Time | Timestamp of the decision establishing or reconfirming the saved State. Compare instants and display the UK calendar day |
 | Start | Date only | First applicable day where known. First acceptance for a consent agreement |
 | End | Date only | Last valid day for expiry-based items. Withdrawal date for consent |
 | Subtype | Single line of text | Classification such as certificate name or DofE level. Terms version for Privacy and Photo Consent |

@@ -176,6 +176,8 @@ export interface RecordResponse {
   style?: import('./record-state').RecordStateStyle;
   /** The Record's date (YYYY-MM-DD). */
   date: string;
+  /** Milliseconds used to order decisions on the same day. */
+  decisionTime?: number;
   displayDate?: string;
   start?: string;
   end?: string;

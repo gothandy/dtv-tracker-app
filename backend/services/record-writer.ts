@@ -1,14 +1,13 @@
 /** Validation and persistence for Record Add, Edit, Bulk Add and consent collection. */
-import { currentConsentTerms, isConsentType, recordFormError, recordFormOptions } from '../../types/record-form';
+import { type ConsentType, currentConsentTerms, isConsentType, recordFormError, recordFormOptions } from '../../types/record-form';
 import { consentChange } from './consent';
 import type { SharePointRecord } from '../../types/sharepoint';
 import type { RecordState } from '../../types/record-state';
-import type { RecordTypeName } from '../../types/record-types';
 import { ukDate } from '../../types/uk-date';
 import { recordsRepository, type RecordFields } from './repositories/records-repository';
 import { statesRepository } from './repositories/states-repository';
 import { logDecision, type DecisionSource } from './repositories/decisions-repository';
-import { currentRecord, findState, recordProfileId, recordStateName, recordType } from './records';
+import { currentRecord, findState, recordProfileId, recordDay, recordType } from './records';
 
 /** Validate a manual Add or Edit against the complete item, writing only submitted fields.
  * The stored State determines the Type on edit. Hidden fields are never cleared by a form.
@@ -16,7 +15,7 @@ import { currentRecord, findState, recordProfileId, recordStateName, recordType 
 export function recordDetails(body: Record<string, unknown>, existing?: SharePointRecord): RecordFields | string {
   const type = existing ? existing.State?.type : body.type;
   const state = body.state === undefined ? existing?.State?.name : body.state;
-  const date = body.date === undefined ? existing?.Date : body.date;
+  const date = body.date === undefined ? recordDay(existing?.Date) : body.date;
   if (typeof type !== 'string' || typeof state !== 'string' || typeof date !== 'string') {
     return 'Choose a type, state and date.';
   }
@@ -57,7 +56,7 @@ export function prepareRecordSave(
   const existing = target.intent === 'add' ? undefined : target.record;
   const type = existing ? existing.State?.type : body.type;
   const name = body.state === undefined ? existing?.State?.name : body.state;
-  const date = body.date === undefined && target.intent === 'correction' ? existing?.Date : body.date;
+  const date = body.date === undefined && target.intent === 'correction' ? recordDay(existing?.Date) : body.date;
   if (typeof type !== 'string' || typeof name !== 'string' || typeof date !== 'string' || !date) {
     return 'Choose a type, state and date.';
   }
@@ -70,12 +69,14 @@ export function prepareRecordSave(
   if (typeof fields === 'string') return fields;
   if (target.intent !== 'add') {
     if (body.state !== undefined && target.record.State?.id !== state.id) fields.StateLookupId = state.id;
-    if (date !== target.record.Date) fields.Date = date;
+    if (date !== recordDay(target.record.Date)) fields.Date = date;
     if (target.intent === 'correction' && !['state', 'date', 'start', 'end', 'subtype', 'notes'].some(key => body[key] !== undefined)) {
       return 'No valid fields to update';
     }
   }
-  return { ...target, fields, state, date };
+  // A correction on the same calendar day must not truncate the original instant.
+  const savedDate = existing?.Date && !fields.Date ? existing.Date : date;
+  return { ...target, fields, state, date: savedDate };
 }
 
 /** Existing forms send State changes as decisions. Explicit intent also permits
@@ -89,7 +90,7 @@ export function prepareRecordEdit(
   if (isConsentType(record.State?.type) && intent === 'decision') {
     if (record.End || record.State?.name === 'Decline') return 'This agreement is closed. Add a new consent instead.';
     if (typeof body.date !== 'string' || !body.date) return 'Choose a decision date.';
-    if (record.Date && body.date < record.Date) return 'This decision predates the current consent.';
+    if (record.Date && body.date < recordDay(record.Date)) return 'This decision predates the current consent.';
     if ((body.notes !== undefined && body.notes !== (record.Notes ?? '')) ||
         (body.subtype !== undefined && body.subtype !== (record.Subtype ?? '')) ||
         (body.start !== undefined && body.start !== (record.Start ?? ''))) {
@@ -98,7 +99,12 @@ export function prepareRecordEdit(
     if (body.state === 'Decline') body = { ...body, end: body.date };
     else if (body.end) return 'An open consent cannot have an End date.';
   }
-  return prepareRecordSave({ intent, record }, body, states);
+  const save = prepareRecordSave({ intent, record }, body, states);
+  if (typeof save !== 'string' && intent === 'decision' && isConsentType(record.State?.type)) {
+    const now = new Date();
+    if (body.date === ukDate(now)) save.fields.Date = save.date = now.toISOString();
+  }
+  return save;
 }
 
 /** Match only the current agreement. The collection form supplies the submission
@@ -116,6 +122,8 @@ export function prepareConsentSave(
   if (typeof change === 'string') return change;
   const target: Target = change.record ? { intent: 'decision', record: change.record } : { intent: 'add', profileId };
   const save = prepareRecordSave(target, change.body, states);
+  const now = new Date();
+  if (!instant && date === ukDate(now)) instant = now.toISOString();
   if (typeof save !== 'string' && instant) {
     save.date = instant;
     if (save.intent === 'decision') save.fields.Date = instant;
@@ -179,25 +187,22 @@ export function prepareBulkRecords(
   return saves;
 }
 
-/** The consent collectors still use their existing selection rules pending agreement
- * matching. Keep those rules out of the general item writer and Bulk Add.
- */
-export async function saveConsentAnswer(
+/** Compare each Eventbrite answer with its own current Record, never Decisions.
+ * Update the in-memory batch too, so later bookings see the same timestamp as a reload. */
+export async function saveEventbriteConsent(
   records: SharePointRecord[],
-  values: { profileId: number; type: RecordTypeName; state: string; date: string },
-  source: DecisionSource,
+  values: { profileId: number; type: ConsentType; state: 'Accept' | 'Decline'; date: string; email: string },
 ): Promise<'created' | 'updated' | 'unchanged'> {
-  const current = currentRecord(records, values.profileId, values.type);
-  const matching = current && recordStateName(current) === values.state;
-  if (matching && source === 'Eventbrite') return 'unchanged';
-  const target: Target = matching ? { intent: 'decision', record: current } : { intent: 'add', profileId: values.profileId };
-  const date = values.date.includes('T') ? ukDate(new Date(values.date)) : values.date;
-  const save = prepareRecordSave(target, { ...values, date }, await statesRepository.getStates());
+  const { profileId, type, state, date, email } = values;
+  const current = currentRecord(records, profileId, type);
+  const incoming = Date.parse(date);
+  if (!Number.isFinite(incoming) || !/T.*(?:Z|[+-]\d\d:\d\d)$/i.test(date)) return 'unchanged';
+  if (current?.Date && !(incoming > Date.parse(current.Date))) return 'unchanged';
+  const save = prepareConsentSave(profileId, {
+    type, state, date: ukDate(new Date(incoming)), notes: email, subtype: 'v1.0',
+  }, records, await statesRepository.getStates(), date);
   if (typeof save === 'string') throw new Error(save);
-  // Preserve the submitted instant in SharePoint. Readers compare UK calendar days.
-  if (save.intent === 'decision') save.fields.Date = values.date;
-  const saved = await saveRecord({ ...save, date: values.date }, source);
-  saved.Date = date;
+  const saved = await saveRecord(save, 'Eventbrite');
   if (save.intent === 'add') {
     records.push(saved);
     return 'created';

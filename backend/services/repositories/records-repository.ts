@@ -22,7 +22,10 @@ class RecordsRepository {
     return `ID,Title,Profile,ProfileLookupId,${RECORD_STATE_LOOKUP},Date,Start,End,Subtype,${RECORD_NOTES},Created,Modified`;
   }
 
-  private readonly dateOnlyFields = ['Date', 'Start', 'End'];
+  // Keep the original Date instant on read. Manual forms may submit a UK
+  // calendar day, which the write helper converts to local midnight.
+  private readonly dateOnlyFields = ['Start', 'End'];
+  private readonly writeDateFields = ['Date', ...this.dateOnlyFields];
 
   /** Every Record, with its State attached (States are cached separately, so an edit there shows soon). */
   async getAll(): Promise<SharePointRecord[]> {
@@ -60,7 +63,7 @@ class RecordsRepository {
   }
 
   async create(fields: RecordFields & { ProfileLookupId: number; StateLookupId: number; Date: string }): Promise<number> {
-    const id = await sharePointClient.createListItem(this.listGuid, fields, this.dateOnlyFields);
+    const id = await sharePointClient.createListItem(this.listGuid, fields, this.writeDateFields);
     sharePointClient.clearCacheKey('records');
     return id;
   }
@@ -71,7 +74,7 @@ class RecordsRepository {
     for (const key of this.dateOnlyFields) {
       if (patch[key] === '') patch[key] = null;
     }
-    await sharePointClient.updateListItem(this.listGuid, itemId, patch, this.dateOnlyFields);
+    await sharePointClient.updateListItem(this.listGuid, itemId, patch, this.writeDateFields);
     sharePointClient.clearCacheKey('records');
   }
 

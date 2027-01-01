@@ -4,7 +4,7 @@ import { currentConsentTerms, type ConsentType } from '../../types/record-form';
 import type { SharePointRecord } from '../../types/sharepoint';
 import type { SessionData } from 'express-session';
 import { parseEmails } from './data-layer';
-import { recordStateName } from './records';
+import { recordDay, recordStateName } from './records';
 
 export function consentEmails(user: SessionData['user'], raw?: string): string[] {
   if (!user) return [];
@@ -37,9 +37,9 @@ export interface ConsentAnswer {
 export function consentChange(current: SharePointRecord | undefined, answer: ConsentAnswer) {
   const { type, state, date, terms } = answer;
   const email = answer.email.trim().toLowerCase();
-  if (!email || !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(email)) return 'Enter one valid email address for this consent.';
+  if (!isConsentEmail(email)) return 'Enter one valid email address for this consent.';
   if (!terms.trim()) return 'Choose the terms for this consent.';
-  if (current?.Date && date < current.Date.slice(0, 10)) return 'This answer predates the current consent. Check the individual Record.';
+  if (current?.Date && date < recordDay(current.Date)) return 'This answer predates the current consent. Check the individual Record.';
   const matches = current && current.Notes?.trim().toLowerCase() === email && current.Subtype === terms;
   if (matches && !current.End) {
     if (recordStateName(current) === 'Accept') {
@@ -52,4 +52,8 @@ export function consentChange(current: SharePointRecord | undefined, answer: Con
   return { record: undefined, body: {
     type, state, date, notes: email, subtype: terms, start: state === 'Accept' ? date : '',
   } };
+}
+
+export function isConsentEmail(email: string): boolean {
+  return /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(email);
 }

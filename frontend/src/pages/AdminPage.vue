@@ -16,11 +16,13 @@
             <AppButton label="Run All" :working="runningAll" @click="runAll" />
             <AppButton label="Refresh Events" :working="sessionsLoading" @click="syncSessions" />
             <AppButton label="Fetch New Attendees" :working="attendeesLoading" @click="syncAttendees" />
+            <AppButton label="Sync Consent" :working="consentLoading" @click="syncConsent" />
             <AppButton label="Unmatched Events" :working="unmatchedLoading" @click="loadUnmatched" />
             <AppButton label="Check Config" :working="configLoading" @click="checkConfig" />
           </div>
           <div v-if="sessionsResult" :class="['ap-result', sessionsResultError && 'ap-error']">{{ sessionsResult }}</div>
           <div v-if="attendeesResult" :class="['ap-result', attendeesResultError && 'ap-error']">{{ attendeesResult }}</div>
+          <div v-if="consentResult" :class="['ap-result', consentResultError && 'ap-error']">{{ consentResult }}</div>
           <div v-if="unmatchedItems !== null" class="ap-list">
             <div v-if="unmatchedItems.length === 0" class="ap-result">No unmatched events</div>
             <template v-else>
@@ -176,14 +178,35 @@ async function syncAttendees() {
     const data = await res.json()
     if (!res.ok || !data.success) throw new Error(data.error || 'Sync failed')
     const d = data.data.attendees
-    let msg = `${d.sessionsProcessed} sessions, ${d.newProfiles} new profiles, ${d.newEntries} new entries, ${d.cancelledEntries ?? 0} cancelled`
-    if (d.newRecords) msg += `, ${d.newRecords} consent records`
+    const msg = `${d.sessionsProcessed} sessions, ${d.newProfiles} new profiles, ${d.newEntries} new entries, ${d.cancelledEntries ?? 0} cancelled`
     attendeesResult.value = msg
   } catch (e: any) {
     attendeesResult.value = e.message || 'Sync failed'
     attendeesResultError.value = true
   } finally {
     attendeesLoading.value = false
+  }
+}
+
+const consentLoading = ref(false)
+const consentResult = ref('')
+const consentResultError = ref(false)
+
+async function syncConsent() {
+  consentLoading.value = true
+  consentResult.value = ''
+  consentResultError.value = false
+  try {
+    const res = await fetch('/api/eventbrite/sync-consent', { method: 'POST' })
+    const data = await res.json()
+    if (!res.ok || !data.success) throw new Error(data.error || 'Consent sync failed')
+    const d = data.data
+    consentResult.value = `Consent across ${d.sessionsProcessed} sessions, ${d.newRecords} created, ${d.updatedRecords} updated, ${d.unmatched} unmatched`
+  } catch (e: any) {
+    consentResult.value = e.message || 'Consent sync failed'
+    consentResultError.value = true
+  } finally {
+    consentLoading.value = false
   }
 }
 
@@ -233,8 +256,12 @@ function eventChecks(e: any) {
 async function runAll() {
   runningAll.value = true
   try {
+    consentResult.value = ''
     await syncSessions()
+    if (sessionsResultError.value) return
     await syncAttendees()
+    if (attendeesResultError.value) return
+    await syncConsent()
     await loadUnmatched()
   } finally {
     runningAll.value = false
