@@ -217,18 +217,34 @@ export interface ConsentSubmission {
   attendee: EventbriteAttendee;
 }
 
-/** Only use unambiguous attendee links in the same session. Never create an Entry here. */
-export function matchConsentSubmissions(attendees: EventbriteAttendee[], entries: SharePointEntry[]) {
+/** Prefer a saved Entry link. For new bookings reuse the attendee matcher without creating Entries. */
+export async function matchConsentSubmissions(
+  attendees: EventbriteAttendee[], entries: SharePointEntry[], profiles: SharePointProfile[]
+) {
+  let newProfiles = 0;
   const submissions: ConsentSubmission[] = [];
   let unmatched = 0;
   for (const attendee of attendees) {
     if (!attendee.answers?.some(a => CONSENT_MAP[a.question] && a.answer?.trim())) continue;
-    const links = entries.filter(e => attendee.id && e.EventbriteAttendeeID === attendee.id);
+    const email = attendee.profile?.email?.trim();
+    if (!attendee.id || !email || !isConsentEmail(email) || !Number.isFinite(Date.parse(attendee.created))
+      || !/T.*(?:Z|[+-]\d\d:\d\d)$/i.test(attendee.created)) {
+      unmatched++;
+      continue;
+    }
+    const links = entries.filter(e => e.EventbriteAttendeeID === attendee.id);
+    const name = attendee.profile.name?.trim();
+    if (!links.length && name) {
+      const { profile, isNew } = await findOrCreateProfile(name, email, profiles, 'Consent');
+      if (isNew) newProfiles++;
+      submissions.push({ profileId: profile.ID, attendee });
+      continue;
+    }
     const profileId = links.length === 1 ? safeParseLookupId(links[0][PROFILE_LOOKUP]) : undefined;
     if (!profileId) unmatched++;
     else submissions.push({ profileId, attendee });
   }
-  return { submissions, unmatched };
+  return { submissions, unmatched, newProfiles };
 }
 
 /** Run once after matching all sessions. Dig dates do not determine booking order. */

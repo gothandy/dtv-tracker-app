@@ -201,7 +201,7 @@ async function syncConsent() {
     const data = await res.json()
     if (!res.ok || !data.success) throw new Error(data.error || 'Consent sync failed')
     const d = data.data
-    consentResult.value = `Consent across ${d.sessionsProcessed} sessions, ${d.newRecords} created, ${d.updatedRecords} updated, ${d.unmatched} unmatched`
+    consentResult.value = `Consent across ${d.sessionsProcessed} sessions, ${d.newProfiles} new profiles, ${d.newRecords} created, ${d.updatedRecords} updated, ${d.unmatched} unmatched`
   } catch (e: any) {
     consentResult.value = e.message || 'Consent sync failed'
     consentResultError.value = true
