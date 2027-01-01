@@ -186,6 +186,6 @@ describe('manual Record details', () => {
     expect(recordDetails({ ...award, subtype: 'Platinum' })).toBe('Choose a listed value.')
     expect(recordDetails({ ...award, subtype: 'Silver', notes: 'Sample ID' })).toMatchObject({ Subtype: 'Silver', Notes: 'Sample ID' })
     expect(recordDetails({ type: 'Photo Consent', state: 'Accept', date: certificate.date, start: '', end: '', subtype: '' })).toEqual({})
-    expect(recordDetails({ ...certificate, type: 'Photo Consent' })).toContain('not available')
+    expect(recordDetails({ ...certificate, type: 'Newsletter Consent' })).toContain('not available')
   })
 })

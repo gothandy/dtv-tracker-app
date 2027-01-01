@@ -1,5 +1,6 @@
 /** Validation and persistence for Record Add, Edit, Bulk Add and consent collection. */
-import { recordFormError, recordFormOptions } from '../../types/record-form';
+import { currentConsentTerms, isConsentType, recordFormError, recordFormOptions } from '../../types/record-form';
+import { consentChange } from './consent';
 import type { SharePointRecord } from '../../types/sharepoint';
 import type { RecordState } from '../../types/record-state';
 import type { RecordTypeName } from '../../types/record-types';
@@ -85,7 +86,41 @@ export function prepareRecordEdit(
   const changed = body.state !== undefined && body.state !== record.State?.name;
   const intent = body.intent === undefined ? (changed ? 'decision' : 'correction') : body.intent;
   if (intent !== 'decision' && intent !== 'correction') return 'Choose decision or correction.';
+  if (isConsentType(record.State?.type) && intent === 'decision') {
+    if (record.End || record.State?.name === 'Decline') return 'This agreement is closed. Add a new consent instead.';
+    if (typeof body.date !== 'string' || !body.date) return 'Choose a decision date.';
+    if (record.Date && body.date < record.Date) return 'This decision predates the current consent.';
+    if ((body.notes !== undefined && body.notes !== (record.Notes ?? '')) ||
+        (body.subtype !== undefined && body.subtype !== (record.Subtype ?? '')) ||
+        (body.start !== undefined && body.start !== (record.Start ?? ''))) {
+      return 'Keep the agreement details unchanged for a decision. Correct errors separately or add a new consent.';
+    }
+    if (body.state === 'Decline') body = { ...body, end: body.date };
+    else if (body.end) return 'An open consent cannot have an End date.';
+  }
   return prepareRecordSave({ intent, record }, body, states);
+}
+
+/** Match only the current agreement. The collection form supplies the submission
+ * instant as well as its UK day. Manual entries already supply a calendar day. */
+export function prepareConsentSave(
+  profileId: number, body: Record<string, unknown>, records: SharePointRecord[], states: RecordState[], instant?: string,
+): RecordSave | string {
+  const { type, state, date, notes, subtype } = body;
+  if (!isConsentType(type) || (state !== 'Accept' && state !== 'Decline') || typeof date !== 'string') {
+    return 'Choose a consent, answer and date.';
+  }
+  if (typeof notes !== 'string' || typeof subtype !== 'string') return 'Provide an email address and terms.';
+  const current = currentRecord(records, profileId, type);
+  const change = consentChange(current, { type, state, date, email: notes, terms: subtype });
+  if (typeof change === 'string') return change;
+  const target: Target = change.record ? { intent: 'decision', record: change.record } : { intent: 'add', profileId };
+  const save = prepareRecordSave(target, change.body, states);
+  if (typeof save !== 'string' && instant) {
+    save.date = instant;
+    if (save.intent === 'decision') save.fields.Date = instant;
+  }
+  return save;
 }
 
 /** Audit the result only after the Record write succeeds. A same-day confirmation
@@ -109,6 +144,7 @@ export async function saveRecord(save: RecordSave, source: DecisionSource = 'Tra
 /** The bulk form has no item picker. Only an unambiguous existing item can be updated. */
 export function prepareBulkRecords(
   ids: unknown[], body: Record<string, unknown>, records: SharePointRecord[], states: RecordState[],
+  addresses: Map<number, string[]> = new Map(),
 ): RecordSave[] | string {
   const byProfile = new Map<number, SharePointRecord[]>();
   for (const record of records) {
@@ -126,6 +162,14 @@ export function prepareBulkRecords(
     if (seen.has(id)) continue;
     seen.add(id);
     const items = byProfile.get(id) ?? [];
+    if (isConsentType(body.type)) {
+      const emails = addresses.get(id) ?? [];
+      if (emails.length !== 1) return `Profile ${id}: Collect consent individually to confirm the email address.`;
+      const save = prepareConsentSave(id, { ...body, notes: emails[0], subtype: currentConsentTerms }, items, states);
+      if (typeof save === 'string') return `Profile ${id}: ${save}`;
+      saves.push(save);
+      continue;
+    }
     if (items.length > 1) return `Profile ${id} has multiple matching Records. Select the item on the Profile.`;
     const target: Target = items.length ? { intent: 'decision', record: items[0] } : { intent: 'add', profileId: id };
     const save = prepareRecordSave(target, body, states);

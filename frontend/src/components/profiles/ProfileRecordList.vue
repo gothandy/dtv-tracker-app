@@ -21,7 +21,7 @@
 
     <div v-else class="prl-list">
       <RecordChip
-        v-for="r in records"
+        v-for="r in current"
         :key="r.id"
         :record="r"
         :disabled="!allowEdit"
@@ -46,7 +46,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { isCurrentRecord } from '../../utils/currentRecord'
 import type { RecordResponse } from '../../../../types/api-responses'
 import type { RecordState } from '../../../../types/record-state'
 import RecordChip from '../records/RecordChip.vue'
@@ -69,6 +70,8 @@ const props = withDefaults(defineProps<{
 }>(), {
   states: () => [],
 })
+
+const current = computed(() => props.records.filter(r => isCurrentRecord(props.records, r)))
 
 const emit = defineEmits<{
   addRecord: [payload: RecordFormValues]

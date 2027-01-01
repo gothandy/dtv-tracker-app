@@ -6,9 +6,9 @@ const date = '2026-09-01'
 const certificate = { type: 'First Aid Certificate', state: 'Valid', date, ...initialDetails('First Aid Certificate', date) }
 
 describe('Record form', () => {
-  it('shows periods for four types and defaults Notes on minimal configurations', () => {
+  it('shows periods on agreements and dated items, and defaults Notes on minimal configurations', () => {
     expect(RECORD_TYPE_NAMES.filter(t => recordFormOptions(t).end)).toEqual([
-      'Discount Card', 'Parking Permit', 'First Aid Certificate', 'DofE',
+      'Privacy Consent', 'Photo Consent', 'Discount Card', 'Parking Permit', 'First Aid Certificate', 'DofE',
     ])
     expect(recordFormOptions('First Aid Certificate').notes.multiline).toBe(true)
     expect(recordFormOptions('DofE').notes.multiline).toBe(false)
@@ -16,6 +16,8 @@ describe('Record form', () => {
     expect(recordFormOptions('Newsletter Consent').notes.label).toBe('Notes')
     for (const type of ['Privacy Consent', 'Photo Consent'] as const) {
       expect(recordFormOptions(type).notes).toMatchObject({ label: 'Email', multiline: false })
+      expect(recordFormOptions(type).subtype).toMatchObject({ label: 'Terms', choices: ['v1.0'] })
+      expect(initialDetails(type, date).subtype).toBe('v1.0')
     }
     expect(recordFormOptions('Parking Permit').notes.label).toBe('Vehicle Registration')
     expect(recordFormOptions('Discount Card').subtype).toBeUndefined()

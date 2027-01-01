@@ -9,6 +9,14 @@ import parkingPermit from '../config/record-types/parking-permit.json'
 import photoConsent from '../config/record-types/photo-consent.json'
 import privacyConsent from '../config/record-types/privacy-consent.json'
 
+export type ConsentType = 'Photo Consent' | 'Privacy Consent'
+export function isConsentType(type: unknown): type is ConsentType {
+  return type === 'Photo Consent' || type === 'Privacy Consent'
+}
+
+// The current form covers both answers. Older versions remain available for corrections.
+export const currentConsentTerms = privacyConsent.subtype.choices[0]
+
 interface Field {
   label?: string
   required?: boolean
@@ -44,7 +52,7 @@ export function initialDetails(type: string, today: string) {
   return {
     start: cohort ? year + '-09-01' : '',
     end: cohort ? (year + 1) + '-08-31' : '',
-    subtype: '',
+    subtype: isConsentType(type) ? currentConsentTerms : '',
     notes: '',
   }
 }

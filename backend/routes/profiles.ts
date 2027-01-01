@@ -47,9 +47,9 @@ import { sharePoint } from '../config';
 import { requestOrigin } from '../services/request-origin';
 import { ukToday } from '../../types/uk-date';
 import { buildBadgeLookups, currentRecords, recordProfileId, recordStateName, recordsForProfile, recordType, toRecordResponse } from '../services/records';
-import { saveConsentAnswer } from '../services/record-writer';
+import { consentEmails, validateConsentForm } from '../services/consent';
+import { collectConsent } from '../services/collect-consent';
 import { entryRecordFlags, recordFlags } from '../services/record-rules';
-import type { RecordTypeName } from '../../types/record-types';
 import { hoursInView, matchesHoursFilter, sessionsInView } from '../../types/hours';
 import { matchesProfileRecordFilter, oneRecordPerType } from '../../types/profile-record-filter';
 
@@ -449,10 +449,10 @@ router.post('/profiles/bulk-email', async (req: Request, res: Response) => {
   }
 });
 
-router.post('/profiles/:id/consent', async (req: Request, res: Response) => {
+router.post('/profiles/:id/consent', validateEditFields('privacyConsent', 'photoConsent', 'terms', 'email', 'submissionId'), async (req: Request, res: Response) => {
   try {
-    const profileId = parseInt(String(req.params.id), 10);
-    if (isNaN(profileId)) {
+    const profileId = Number(req.params.id);
+    if (!Number.isSafeInteger(profileId) || profileId < 1) {
       res.status(400).json({ success: false, error: 'Invalid profile ID' });
       return;
     }
@@ -467,20 +467,22 @@ router.post('/profiles/:id/consent', async (req: Request, res: Response) => {
       }
     }
 
-    const { privacyConsent, photoConsent } = req.body;
-    if (privacyConsent !== true) {
-      res.status(400).json({ success: false, error: 'Privacy consent is required' });
+    const { submissionId } = req.body;
+    if (typeof submissionId !== 'string' || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(submissionId)) {
+      res.status(400).json({ success: false, error: 'Reload the consent form before saving.' });
       return;
     }
-
-    const today = new Date().toISOString();
-    const existing = await recordsRepository.getByProfile(profileId);
-
-    // Privacy Consent is always Accepted (backend enforces this); Photo Consent is the volunteer's choice
-    const privacyType: RecordTypeName = 'Privacy Consent';
-    const photoType: RecordTypeName = 'Photo Consent';
-    await saveConsentAnswer(existing, { profileId, type: privacyType, state: 'Accept', date: today }, 'Tracker');
-    await saveConsentAnswer(existing, { profileId, type: photoType, state: photoConsent === true ? 'Accept' : 'Decline', date: today }, 'Tracker');
+    const profile = await profilesRepository.getById(profileId);
+    if (!profile) {
+      res.status(404).json({ success: false, error: 'Profile not found.' });
+      return;
+    }
+    const answer = validateConsentForm(req.body, consentEmails(req.session.user, profile.Email));
+    const problem = typeof answer === 'string' ? answer : await collectConsent(profileId, submissionId, answer);
+    if (problem) {
+      res.status(400).json({ success: false, error: problem });
+      return;
+    }
 
     computeAndSaveProfileStats(profileId).catch(err =>
       console.error(`[Stats] Failed targeted profile update for profile ${profileId}:`, err)
@@ -713,6 +715,7 @@ router.get('/profiles/:slug', async (req: Request, res: Response) => {
       slug: profileSlug(profile.name, profile.id),
       name: profile.name,
       emails: profile.emails,
+      consentEmails: consentEmails(req.session.user, spProfile.Email),
       matchName: spProfile.MatchName,
       user: spProfile.User,
       ...(trustedMicrosoft ? { trackerAccess: trackerAccessForProfileUser(spProfile.User) } : {}),

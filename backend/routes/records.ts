@@ -26,7 +26,9 @@ import { statesRepository } from '../services/repositories/states-repository';
 import { computeAndSaveProfileStats } from '../services/profile-stats';
 import { can } from '../../types/permissions';
 import { currentRecords, recordSubtypeSources, recordProfileId, recordType, toRecordResponse } from '../services/records';
-import { prepareBulkRecords, prepareRecordEdit, prepareRecordSave, saveRecord } from '../services/record-writer';
+import { prepareBulkRecords, prepareConsentSave, prepareRecordEdit, prepareRecordSave, saveRecord } from '../services/record-writer';
+import { isConsentType } from '../../types/record-form';
+import { consentEmails } from '../services/consent';
 import { requirePermission } from '../middleware/require-permission';
 import { ukToday } from '../../types/uk-date';
 import type { ApiResponse } from '../../types/sharepoint';
@@ -86,7 +88,10 @@ router.post('/profiles/:id/records', requirePermission('editRecords'), validateE
       res.status(400).json({ success: false, error: 'Invalid profile ID' });
       return;
     }
-    const save = prepareRecordSave({ intent: 'add', profileId }, req.body, await statesRepository.getStates());
+    const states = await statesRepository.getStates();
+    const save = isConsentType(req.body.type)
+      ? prepareConsentSave(profileId, req.body, await recordsRepository.getByProfile(profileId), states)
+      : prepareRecordSave({ intent: 'add', profileId }, req.body, states);
     if (typeof save === 'string') {
       res.status(400).json({ success: false, error: save });
       return;
@@ -175,7 +180,13 @@ router.post('/records/bulk', requirePermission('bulkEditRecords'), validateEditF
     }
 
     const [records, states] = await Promise.all([recordsRepository.getAll(), statesRepository.getStates()]);
-    const saves = prepareBulkRecords(profileIds, { type, state, date: date ?? ukToday() }, records, states);
+    const addresses = new Map<number, string[]>();
+    if (isConsentType(type)) {
+      for (const profile of await profilesRepository.getAll()) {
+        addresses.set(profile.ID, consentEmails(req.session.user, profile.Email));
+      }
+    }
+    const saves = prepareBulkRecords(profileIds, { type, state, date: date ?? ukToday() }, records, states, addresses);
     if (typeof saves === 'string') {
       res.status(400).json({ success: false, error: saves });
       return;

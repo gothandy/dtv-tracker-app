@@ -416,7 +416,9 @@ async function onAddRecord(payload: RecordFormValues) {
       return
     }
     const json = await res.json()
-    store.profile.records = [...(store.profile.records ?? []), json.data.record]
+      // A matching consent can reconfirm or close an existing agreement.
+      const saved = json.data.record
+      store.profile.records = [...(store.profile.records ?? []).filter(r => r.id !== saved.id), saved]
     recordListRef.value?.onAddSuccess()
     void loadRecordOptions()
   } catch (e) {

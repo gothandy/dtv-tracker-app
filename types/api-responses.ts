@@ -203,6 +203,7 @@ export interface ProfileDetailResponse {
   slug: string;
   name?: string;
   emails: string[];
+  consentEmails: string[];
   matchName?: string;
   user?: string;
   /** Trusted Microsoft callers only. */
