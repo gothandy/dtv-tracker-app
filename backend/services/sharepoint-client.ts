@@ -5,7 +5,7 @@
  * Does not contain any list-specific logic.
  */
 
-import axios from 'axios';
+import { httpClient } from './http-client';
 import NodeCache from 'node-cache';
 import { DateTime } from 'luxon';
 import { FILE_PROXY_CACHE_TTL_SEC } from './file-proxy-cache-ttl';
@@ -118,7 +118,7 @@ export class SharePointClient {
       grant_type: 'client_credentials',
     });
 
-    const response = await axios.post(tokenEndpoint, params, {
+    const response = await httpClient.post(tokenEndpoint, params, {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     });
 
@@ -142,7 +142,8 @@ export class SharePointClient {
       this.tokenExpiry = Date.now() + (expiresIn - 300) * 1000;
       return accessToken;
     } catch (error: any) {
-      console.error('Error getting Graph access token:', error.response?.data || error.message);
+      console.error('Error getting Graph access token:', error.message);
+      if (isClientCredentialsAuthError(error)) throw error;
       throw new Error(mapClientCredentialsAuthError(error));
     }
   }
@@ -170,7 +171,7 @@ export class SharePointClient {
       const formattedPath = sitePath.startsWith('/') ? sitePath.substring(1) : sitePath;
       const graphUrl = `https://graph.microsoft.com/v1.0/sites/${hostname}:/${formattedPath}`;
 
-      const response = await axios.get(graphUrl, {
+      const response = await httpClient.get(graphUrl, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Accept': 'application/json'
@@ -180,7 +181,7 @@ export class SharePointClient {
       this.siteId = response.data.id;
       return response.data.id;
     } catch (error: any) {
-      console.error('Error getting site ID:', error.response?.data || error.message);
+      console.error('Error getting site ID:', error.message);
       if (isClientCredentialsAuthError(error)) {
         throw error instanceof Error ? error : new Error(mapClientCredentialsAuthError(error));
       }
@@ -196,7 +197,7 @@ export class SharePointClient {
       const token = await this.getAccessToken();
       const url = `https://graph.microsoft.com/v1.0/${endpoint}`;
 
-      const response = await axios.get(url, {
+      const response = await httpClient.get(url, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Accept': 'application/json'
@@ -206,8 +207,7 @@ export class SharePointClient {
       return response.data;
     } catch (error: any) {
       const status = error.response?.status;
-      const graphMessage = error.response?.data?.error?.message || error.response?.data?.error?.code || '';
-      console.error(`Microsoft Graph API Error: ${error.message} (Status: ${status || 'unknown'})${graphMessage ? ` — ${graphMessage}` : ''}`);
+      console.error('Microsoft Graph API Error:', error.message);
 
       // Map common Graph API error codes to meaningful messages
       if (status === 404) {
@@ -217,7 +217,7 @@ export class SharePointClient {
       } else if (status === 401) {
         throw new Error('Unauthorized - token may be invalid or expired');
       }
-      throw new Error(graphMessage || error.message);
+      throw error;
     }
   }
 
@@ -358,7 +358,7 @@ export class SharePointClient {
       console.log(`[Fetch Complete] Retrieved ${allItems.length} items across ${pageCount} page(s) for list ${listGuid}`);
       return allItems;
     } catch (error: any) {
-      console.error(`Error fetching list items (${listGuid}) endpoint="${endpoint}":`, error.message);
+      console.error(`Error fetching list items (${listGuid}):`, error.message);
       throw error;
     }
   }
@@ -374,7 +374,7 @@ export class SharePointClient {
         const siteId = await this.getSiteId();
         const url = `https://graph.microsoft.com/v1.0/sites/${siteId}/lists/${listGuid}/items/${itemId}/fields`;
 
-        await axios.patch(url, applyDateFields(fields, dateOnlyFields), {
+        await httpClient.patch(url, applyDateFields(fields, dateOnlyFields), {
           headers: {
             'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json'
@@ -383,8 +383,7 @@ export class SharePointClient {
         return;
       } catch (error: any) {
         const status = error.response?.status;
-        const spError = error.response?.data?.error?.message;
-        console.error(`Error updating list item ${itemId} in ${listGuid} (attempt ${attempt}):`, error.response?.data || error.message);
+        console.error(`Error updating list item ${itemId} in ${listGuid} (attempt ${attempt}):`, error.message);
 
         if (status === 429 && attempt === 1) {
           const retryAfter = parseInt(error.response?.headers?.['retry-after'] || '30', 10);
@@ -395,7 +394,7 @@ export class SharePointClient {
         if (status === 404) throw new Error('SharePoint list item not found');
         if (status === 403) throw new Error('Access denied - check API permissions');
         if (status === 401) throw new Error('Unauthorized - token may be invalid or expired');
-        throw new Error(spError || error.message);
+        throw error;
       }
     }
   }
@@ -406,7 +405,7 @@ export class SharePointClient {
       const siteId = await this.getSiteId();
       const url = `https://graph.microsoft.com/v1.0/sites/${siteId}/lists/${listGuid}/items`;
 
-      const response = await axios.post(url, { fields: applyDateFields(fields, dateOnlyFields) }, {
+      const response = await httpClient.post(url, { fields: applyDateFields(fields, dateOnlyFields) }, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
@@ -415,7 +414,7 @@ export class SharePointClient {
       return parseInt(response.data.id, 10);
     } catch (error: any) {
       const status = error.response?.status;
-      console.error(`Error creating list item in ${listGuid}:`, error.response?.data || error.message);
+      console.error(`Error creating list item in ${listGuid}:`, error.message);
 
       if (status === 403) {
         throw new Error('Access denied - check API permissions');
@@ -432,14 +431,14 @@ export class SharePointClient {
       const siteId = await this.getSiteId();
       const url = `https://graph.microsoft.com/v1.0/sites/${siteId}/lists/${listGuid}/items/${itemId}`;
 
-      await axios.delete(url, {
+      await httpClient.delete(url, {
         headers: {
           'Authorization': `Bearer ${token}`
         }
       });
     } catch (error: any) {
       const status = error.response?.status;
-      console.error(`Error deleting list item ${itemId} in ${listGuid}:`, error.response?.data || error.message);
+      console.error(`Error deleting list item ${itemId} in ${listGuid}:`, error.message);
 
       if (status === 404) {
         throw new Error('SharePoint list item not found');
@@ -507,7 +506,7 @@ export class SharePointClient {
       const encodedPath = folderPath.split('/').map(encodeURIComponent).join('/');
       const url = `https://graph.microsoft.com/v1.0/drives/${driveId}/root:/${encodedPath}:/children?$select=id,name,webUrl,file,folder`;
 
-      const response = await axios.get(url, {
+      const response = await httpClient.get(url, {
         headers: { Authorization: `Bearer ${token}` },
       });
 
@@ -524,7 +523,7 @@ export class SharePointClient {
       return result;
     } catch (error: any) {
       if (error.response?.status === 404) return [];
-      console.error(`Error listing drive folder at ${folderPath}:`, error.response?.data || error.message);
+      console.error(`Error listing drive folder at ${folderPath}:`, error.message);
       throw error;
     }
   }
@@ -539,7 +538,7 @@ export class SharePointClient {
       const encodedPath = itemPath.split('/').map(encodeURIComponent).join('/');
       const url = `https://graph.microsoft.com/v1.0/drives/${driveId}/root:/${encodedPath}?$select=id,name,folder`;
 
-      const response = await axios.get(url, {
+      const response = await httpClient.get(url, {
         headers: { Authorization: `Bearer ${token}` },
       });
       return {
@@ -549,7 +548,7 @@ export class SharePointClient {
       };
     } catch (error: any) {
       if (error.response?.status === 404) return null;
-      console.error(`Error getting drive item at ${itemPath}:`, error.response?.data || error.message);
+      console.error(`Error getting drive item at ${itemPath}:`, error.message);
       throw error;
     }
   }
@@ -558,14 +557,14 @@ export class SharePointClient {
   async renameDriveItem(driveId: string, itemId: string, newName: string): Promise<void> {
     const token = await this.getAccessToken();
     try {
-      await axios.patch(
+      await httpClient.patch(
         `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${itemId}`,
         { name: newName },
         { headers: { Authorization: `Bearer ${token}` } },
       );
     } catch (error: any) {
       const status = error.response?.status;
-      console.error(`Error renaming drive item ${itemId}:`, error.response?.data || error.message);
+      console.error(`Error renaming drive item ${itemId}:`, error.message);
       if (status === 409) {
         throw new Error(`A folder named "${newName}" already exists in the target location`);
       }
@@ -580,7 +579,7 @@ export class SharePointClient {
       const encodedPath = folderPath.split('/').map(encodeURIComponent).join('/');
       const url = `https://graph.microsoft.com/v1.0/drives/${driveId}/root:/${encodedPath}?$select=webUrl,folder`;
 
-      const response = await axios.get(url, {
+      const response = await httpClient.get(url, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!response.data.folder) return undefined;
@@ -619,7 +618,7 @@ export class SharePointClient {
       const items: Array<{ name: string; isFolder: boolean }> = [];
 
       while (url) {
-        const response = await axios.get(url, {
+        const response = await httpClient.get(url, {
           headers: { Authorization: `Bearer ${token}` },
         });
         for (const item of response.data.value as any[]) {
@@ -641,7 +640,7 @@ export class SharePointClient {
       return items;
     } catch (error: any) {
       if (error.response?.status === 404) return [];
-      console.error(`Error listing governance folder at ${folderPath}:`, error.response?.data || error.message);
+      console.error(`Error listing governance folder at ${folderPath}:`, error.message);
       throw error;
     }
   }
@@ -675,7 +674,7 @@ export class SharePointClient {
       const items: Array<{ name: string; isFolder: boolean; id?: string }> = [];
 
       while (url) {
-        const response = await axios.get(url, {
+        const response = await httpClient.get(url, {
           headers: { Authorization: `Bearer ${token}` },
         });
         for (const item of response.data.value as any[]) {
@@ -697,7 +696,7 @@ export class SharePointClient {
       return items;
     } catch (error: any) {
       if (error.response?.status === 404) return [];
-      console.error(`Error listing project docs folder at ${folderPath}:`, error.response?.data || error.message);
+      console.error(`Error listing project docs folder at ${folderPath}:`, error.message);
       throw error;
     }
   }
@@ -723,7 +722,7 @@ export class SharePointClient {
         `https://graph.microsoft.com/v1.0/drives/${driveId}/root:/Projects:/children?$select=name,folder&$top=999`;
       const folders: Array<{ name: string; childCount: number }> = [];
       while (url) {
-        const response = await axios.get(url, { headers: { Authorization: `Bearer ${token}` } });
+        const response = await httpClient.get(url, { headers: { Authorization: `Bearer ${token}` } });
         for (const item of response.data.value as any[]) {
           if (item.folder && item.name) folders.push({ name: item.name, childCount: item.folder.childCount ?? 0 });
         }
@@ -733,7 +732,7 @@ export class SharePointClient {
       return folders;
     } catch (error: any) {
       if (error.response?.status === 404) return [];
-      console.error('Error listing project document folders:', error.response?.data || error.message);
+      console.error('Error listing project document folders:', error.message);
       throw error;
     }
   }
@@ -754,7 +753,7 @@ export class SharePointClient {
       const encodedPath = filePath.split('/').map(encodeURIComponent).join('/');
       const url = `https://graph.microsoft.com/v1.0/drives/${driveId}/root:/${encodedPath}:/content`;
 
-      const response = await axios.put(url, fileBuffer, {
+      const response = await httpClient.put(url, fileBuffer, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': mimeType
@@ -769,7 +768,7 @@ export class SharePointClient {
       };
     } catch (error: any) {
       const status = error.response?.status;
-      console.error(`Error uploading file to ${filePath}:`, error.response?.data || error.message);
+      console.error(`Error uploading file to ${filePath}:`, error.message);
       if (status === 403) throw new Error('Access denied — check Files.ReadWrite permission on the app registration');
       if (status === 401) throw new Error('Unauthorized — token may be invalid or expired');
       if (status === 404) throw new Error('Media library or folder not found — check the Media library address in backend/config.ts');
@@ -786,7 +785,7 @@ export class SharePointClient {
       const token = await this.getAccessToken();
       const encodedPath = filePath.split('/').map(encodeURIComponent).join('/');
       const url = `https://graph.microsoft.com/v1.0/drives/${driveId}/root:/${encodedPath}:/content`;
-      const response = await axios.get(url, {
+      const response = await httpClient.get(url, {
         headers: { 'Authorization': `Bearer ${token}` },
         responseType: 'arraybuffer'
       });
@@ -803,12 +802,12 @@ export class SharePointClient {
     itemId: string
   ): Promise<{ data: Buffer; contentType: string; name: string }> {
     const token = await this.getAccessToken();
-    const metaResponse = await axios.get(
+    const metaResponse = await httpClient.get(
       `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${itemId}?$select=name,file`,
       { headers: { Authorization: `Bearer ${token}` } }
     );
     const name: string = metaResponse.data.name ?? itemId;
-    const contentResponse = await axios.get(
+    const contentResponse = await httpClient.get(
       `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${itemId}/content`,
       {
         headers: { Authorization: `Bearer ${token}` },
@@ -848,7 +847,7 @@ export class SharePointClient {
       const encodedGroupKey = encodeURIComponent(groupKey);
       const url = `https://graph.microsoft.com/v1.0/drives/${driveId}/root:/${encodedGroupKey}:/children?$select=name,folder`;
 
-      const response = await axios.get(url, {
+      const response = await httpClient.get(url, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
 
@@ -862,7 +861,7 @@ export class SharePointClient {
       return counts;
     } catch (error: any) {
       if (error.response?.status === 404) return new Map();
-      console.error(`Error listing group folder counts for ${groupKey}:`, error.response?.data || error.message);
+      console.error(`Error listing group folder counts for ${groupKey}:`, error.message);
       throw error;
     }
   }
@@ -892,7 +891,7 @@ export class SharePointClient {
       const rawItems: any[] = [];
 
       while (url) {
-        const response = await axios.get(url, {
+        const response = await httpClient.get(url, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         rawItems.push(...(response.data.value as any[]));
@@ -917,7 +916,7 @@ export class SharePointClient {
       return result;
     } catch (error: any) {
       if (error.response?.status === 404) return [];
-      console.error(`Error listing folder photos at ${folderPath}:`, error.response?.data || error.message);
+      console.error(`Error listing folder photos at ${folderPath}:`, error.message);
       throw error;
     }
   }
@@ -934,7 +933,7 @@ export class SharePointClient {
     const token = await this.getAccessToken();
 
     // Fetch metadata to check IsPublic
-    const metaResponse = await axios.get(
+    const metaResponse = await httpClient.get(
       `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${itemId}?$expand=listItem($expand=fields($select=IsPublic))`,
       { headers: { 'Authorization': `Bearer ${token}` } }
     );
@@ -942,7 +941,7 @@ export class SharePointClient {
     const name: string = metaResponse.data.name ?? itemId;
 
     // Fetch the 302 redirect from the /content endpoint — location header is the pre-auth stream URL
-    const contentResponse = await axios.get(
+    const contentResponse = await httpClient.get(
       `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${itemId}/content`,
       {
         headers: { 'Authorization': `Bearer ${token}` },
@@ -961,7 +960,7 @@ export class SharePointClient {
    */
   async updateMediaItemFields(driveId: string, itemId: string, fields: Record<string, any>): Promise<void> {
     const token = await this.getAccessToken();
-    await axios.patch(
+    await httpClient.patch(
       `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${itemId}/listItem/fields`,
       fields,
       { headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' } }
@@ -971,7 +970,7 @@ export class SharePointClient {
 
   async deleteMediaItem(driveId: string, itemId: string): Promise<void> {
     const token = await this.getAccessToken();
-    await axios.delete(
+    await httpClient.delete(
       `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${itemId}`,
       { headers: { 'Authorization': `Bearer ${token}` } }
     );
@@ -988,13 +987,13 @@ export class SharePointClient {
       const encodedPath = `${encodeURIComponent(groupKey)}/${encodeURIComponent(date)}`;
       const url = `https://graph.microsoft.com/v1.0/drives/${driveId}/root:/${encodedPath}?$select=folder`;
 
-      const response = await axios.get(url, {
+      const response = await httpClient.get(url, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       return (response.data.folder?.childCount as number) || 0;
     } catch (error: any) {
       if (error.response?.status === 404) return 0;
-      console.error(`Error getting media count for ${groupKey}/${date}:`, error.response?.data || error.message);
+      console.error(`Error getting media count for ${groupKey}/${date}:`, error.message);
       throw error;
     }
   }
