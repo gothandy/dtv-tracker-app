@@ -5,7 +5,7 @@
  * Depends on SharePointClient for authentication and base Graph API access.
  */
 
-import axios from 'axios';
+import { httpClient } from './http-client';
 import { SharePointClient, sharePointClient } from './sharepoint-client';
 
 // Term set trees must not be flushed by data writes (which call clearCache()).
@@ -49,7 +49,7 @@ export class TaxonomyClient {
 
     const token = await this.sp.getAccessToken();
     const rootUrl = `https://graph.microsoft.com/beta/termStore/sets/${termSetId}/children`;
-    const rootResponse = await axios.get(rootUrl, { headers: { 'Authorization': `Bearer ${token}` } });
+    const rootResponse = await httpClient.get(rootUrl, { headers: { 'Authorization': `Bearer ${token}` } });
     const rootTerms = rootResponse.data.value || [];
     console.log(`[TermSet] ${rootTerms.length} root terms, fetching full tree...`);
 
@@ -69,7 +69,7 @@ export class TaxonomyClient {
       const node: { label: string; id: string; children?: any[] } = { label, id: term.id };
 
       const childUrl = `https://graph.microsoft.com/beta/termStore/sets/${termSetId}/terms/${term.id}/children`;
-      const childResponse = await axios.get(childUrl, { headers: { 'Authorization': `Bearer ${token}` } });
+      const childResponse = await httpClient.get(childUrl, { headers: { 'Authorization': `Bearer ${token}` } });
       const children = childResponse.data.value || [];
 
       if (children.length > 0) {
@@ -97,7 +97,7 @@ export class TaxonomyClient {
     const token = await this.sp.getAccessToken();
     const siteId = await this.sp.getSiteId();
     const url = `https://graph.microsoft.com/v1.0/sites/${siteId}/lists/${listGuid}/columns?expand=hidden`;
-    const response = await axios.get(url, { headers: { Authorization: `Bearer ${token}` } });
+    const response = await httpClient.get(url, { headers: { Authorization: `Bearer ${token}` } });
     const cols: any[] = response.data.value || [];
 
     // The hidden note field for a column named "Metadata" has displayName "Metadata_0"
@@ -134,14 +134,13 @@ export class TaxonomyClient {
     const noteValue = tags.map(t => `-1;#${t.label}|${t.termGuid}`).join(';');
 
     try {
-      await axios.patch(url, { [hiddenFieldName]: noteValue }, {
+      await httpClient.patch(url, { [hiddenFieldName]: noteValue }, {
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
       });
       this.sp.clearCache();
     } catch (error: any) {
-      const spError = error.response?.data?.error?.message;
-      console.error(`Error updating taxonomy field '${fieldDisplayName}' on item ${itemId}:`, error.response?.data || error.message);
-      throw new Error(spError || error.message);
+      console.error(`Error updating taxonomy field '${fieldDisplayName}' on item ${itemId}:`, error.message);
+      throw error;
     }
   }
 }
