@@ -1,6 +1,8 @@
+import { aggregateTagHours } from '../services/tag-hours';
 import express, { Request, Response, Router } from 'express';
 /// <reference path="../types/express-session.d.ts" />
 import { taxonomyClient } from '../services/taxonomy-client';
+import { logRequestFailure } from '../services/http-client';
 import { sessionsRepository } from '../services/repositories/sessions-repository';
 import { entriesRepository } from '../services/repositories/entries-repository';
 import { groupsRepository } from '../services/repositories/groups-repository';
@@ -133,16 +135,7 @@ router.get('/tags/hours-by-taxonomy', async (req: Request, res: Response) => {
       }
     }
 
-    // Propagate hours upward through ancestor paths
-    // "DH:Corkscrew:Top" → also adds to "DH:Corkscrew" and "DH"
-    const aggregatedHours = new Map<string, number>();
-    for (const [label, hrs] of rawTagHours) {
-      const parts = label.split(':').map(p => p.trim());
-      for (let i = 0; i < parts.length; i++) {
-        const ancestorLabel = parts.slice(0, i + 1).join(':');
-        aggregatedHours.set(ancestorLabel, (aggregatedHours.get(ancestorLabel) ?? 0) + hrs);
-      }
-    }
+    const aggregatedHours = aggregateTagHours(rawTagHours);
 
     // Build colon-path → termGuid map from the taxonomy tree (if available)
     // Walks nodes recursively, building paths like "DH", "DH:Corkscrew", "DH:Corkscrew:Top"
@@ -175,7 +168,7 @@ router.get('/tags/hours-by-taxonomy', async (req: Request, res: Response) => {
 
     res.json({ success: true, data: result });
   } catch (error: any) {
-    console.error('Error fetching tag hours:', error);
+    logRequestFailure('Error fetching tag hours:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 });
@@ -185,7 +178,7 @@ router.get('/tags/taxonomy', async (req: Request, res: Response) => {
     const tree = await taxonomyClient.getTermSetTree(sharePoint.site.tagsTermSetId);
     res.json({ success: true, data: tree });
   } catch (error: any) {
-    console.error('Error fetching tag taxonomy:', error);
+    logRequestFailure('Error fetching tag taxonomy:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 });

@@ -702,6 +702,7 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 - [ ] **Randomised order**: Reloading the page renders the word cloud in a different order each time (font size still reflects hours)
 - [ ] **CSV download**: Clicking "Download CSV" button downloads a `.csv` file with Tag and Hours columns; all rows (not just visible ones) included
 - [ ] **API endpoint**: `GET /api/tags/hours-by-taxonomy?group=xc&fy=FY2025` returns `{ success: true, data: [...] }` with correct aggregated hours per label
+- [ ] If the Term Store lookup fails, check Preview logs for a single diagnostic with the operation, status, Graph error code, safe message and request ID when available. Check that the API response stays generic and that no request configuration, credentials, headers or signed links appear in the log.
 
 ### L5. SVG badge icons
 - [ ] Member: green medal — shown for charity members
@@ -782,3 +783,8 @@ Uses `FACEBOOK_APP_ID` from `backend/config.ts`. Test several public URLs after 
 
 - [ ] Production: About → **GitHub** shows a 7-character commit and opens that commit on GitHub
 - [ ] Preview: About → **GitHub** shows **PR #N · sha** and opens the pull request; the sha matches the commit named in the latest preview comment on the PR
+### L23. Volunteer Wrap and December footer
+
+- [ ] Open `/wrap` signed out. The standard sign-in returns you to your own Wrap.
+- [ ] With the browser clock set just before and after midnight UK time on 1 April, reload `/wrap`. The title, hours and photos switch together from the previous calendar year to the current calendar year.
+- [ ] The shared footer shows Christmas trees during December and hides them in January.

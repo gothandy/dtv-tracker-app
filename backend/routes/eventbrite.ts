@@ -1,4 +1,5 @@
 import express, { Request, Response, Router } from 'express';
+import { logRequestFailure } from '../services/http-client';
 import { groupsRepository } from '../services/repositories/groups-repository';
 import { sessionsRepository } from '../services/repositories/sessions-repository';
 import { entriesRepository } from '../services/repositories/entries-repository';
@@ -202,7 +203,7 @@ async function handleNightlyUpdate(req: Request, res: Response): Promise<void> {
     console.log(`[Nightly Update] ${summary}`);
     res.json({ success: true, data: { summary, sessions: sessionResult, attendees: attendeeResult, profileStats: profileStatsResult, sessionStats: sessionStatsResult, backup: backupResult, cache: { beforeSync: cacheBeforeSync, beforeWarmup: cacheBeforeWarmup } } });
   } catch (error: any) {
-    console.error('Error running nightly update:', error);
+    logRequestFailure('Error running nightly update:', error);
     res.status(500).json({
       success: false,
       error: error.message || 'Failed to run nightly update'
