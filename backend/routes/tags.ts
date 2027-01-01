@@ -2,6 +2,7 @@ import { aggregateTagHours } from '../services/tag-hours';
 import express, { Request, Response, Router } from 'express';
 /// <reference path="../types/express-session.d.ts" />
 import { taxonomyClient } from '../services/taxonomy-client';
+import { logRequestFailure } from '../services/http-client';
 import { sessionsRepository } from '../services/repositories/sessions-repository';
 import { entriesRepository } from '../services/repositories/entries-repository';
 import { groupsRepository } from '../services/repositories/groups-repository';
@@ -167,7 +168,7 @@ router.get('/tags/hours-by-taxonomy', async (req: Request, res: Response) => {
 
     res.json({ success: true, data: result });
   } catch (error: any) {
-    console.error('Error fetching tag hours:', error);
+    logRequestFailure('Error fetching tag hours:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 });
@@ -177,7 +178,7 @@ router.get('/tags/taxonomy', async (req: Request, res: Response) => {
     const tree = await taxonomyClient.getTermSetTree(sharePoint.site.tagsTermSetId);
     res.json({ success: true, data: tree });
   } catch (error: any) {
-    console.error('Error fetching tag taxonomy:', error);
+    logRequestFailure('Error fetching tag taxonomy:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 });

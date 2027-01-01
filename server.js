@@ -27,7 +27,7 @@ const { resolveOgMeta, buildOgHeadTags, siteName, escapeHtmlAttr } = require('./
 const { environmentName } = require('./dist/backend/config');
 const { requestOrigin } = require('./dist/backend/services/request-origin');
 const { tracker, platform, FACEBOOK_APP_ID, PRODUCTION_URL, DOCS_HOST } = require('./dist/backend/config');
-const axios = require('axios');
+const { httpClient } = require('./dist/backend/services/http-client');
 
 const isDev = platform.isLocal;
 
@@ -197,7 +197,7 @@ app.get('/media/:group/:date/:id', async (req, res) => {
         if (!imageUrl) return res.status(404).end();
 
         try {
-            const imageResponse = await axios.get(imageUrl, { responseType: 'arraybuffer' });
+            const imageResponse = await httpClient.get(imageUrl, { responseType: 'arraybuffer' });
             const contentType = imageResponse.headers['content-type'] || 'image/jpeg';
             const imageData = Buffer.from(imageResponse.data);
 
