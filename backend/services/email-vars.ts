@@ -137,7 +137,7 @@ export interface ProfileEmailVars extends Record<string, unknown> {
 function formatRecordDate(dateParam: string): string {
   const d = new Date(dateParam);
   if (isNaN(d.getTime())) return dateParam;
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  return d.toLocaleDateString('en-GB', { timeZone: 'Europe/London', day: 'numeric', month: 'long', year: 'numeric' });
 }
 
 export function buildProfileLoginUrl(baseUrl: string, email: string): string {

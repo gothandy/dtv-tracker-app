@@ -861,13 +861,12 @@ router.post('/sessions/:group/:date/refresh', async (req: Request, res: Response
     const groupKey = String(req.params.group).toLowerCase();
     const dateParam = String(req.params.date);
 
-    const [rawGroups, rawSessions, rawEntries, rawProfiles, rawRegulars, rawRecords] = await Promise.all([
+    const [rawGroups, rawSessions, rawEntries, rawProfiles, rawRegulars] = await Promise.all([
       groupsRepository.getAll(),
       sessionsRepository.getAll(),
       entriesRepository.getAll(),
       profilesRepository.getAll(),
-      regularsRepository.getAll(),
-      recordsRepository.getAll()
+      regularsRepository.getAll()
     ]);
 
     const spGroup = findGroupByKey(rawGroups, groupKey);
@@ -898,7 +897,8 @@ router.post('/sessions/:group/:date/refresh', async (req: Request, res: Response
     let addedRegulars = 0;
     let addedFromEventbrite = 0;
     let newProfiles = 0;
-    let updatedRecords = 0;
+    // A session refresh cannot order consent across events. Only the full sync applies it.
+    const updatedRecords = 0;
     const eventbriteWarnings: string[] = [];
 
     const isFutureSession = (spSession.Date || '').slice(0, 10) >= ukToday();
@@ -962,11 +962,10 @@ router.post('/sessions/:group/:date/refresh', async (req: Request, res: Response
       // Re-fetch so syncAttendeesForSession sees regulars added in Step 1
       const freshForEB = await entriesRepository.getBySessionIds([spSession.ID]);
       const ebResult = await syncAttendeesForSession(
-        spSession.ID, attendees, validateArray(freshForEB, validateEntry, 'Entry'), profiles, rawRecords, new Map(), cancelledAttendees
+        spSession.ID, attendees, validateArray(freshForEB, validateEntry, 'Entry'), profiles, new Map(), cancelledAttendees
       );
       addedFromEventbrite += ebResult.newEntries;
       newProfiles += ebResult.newProfiles;
-      updatedRecords += ebResult.newRecords + ebResult.updatedRecords;
     }
 
     // Re-fetch entries since steps 1+2 may have added new ones; rebuild volunteer ID set for stats

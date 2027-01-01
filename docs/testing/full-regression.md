@@ -702,6 +702,7 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 - [ ] **Randomised order**: Reloading the page renders the word cloud in a different order each time (font size still reflects hours)
 - [ ] **CSV download**: Clicking "Download CSV" button downloads a `.csv` file with Tag and Hours columns; all rows (not just visible ones) included
 - [ ] **API endpoint**: `GET /api/tags/hours-by-taxonomy?group=xc&fy=FY2025` returns `{ success: true, data: [...] }` with correct aggregated hours per label
+- [ ] If the Term Store lookup fails, check Preview logs for a single diagnostic with the operation, status, Graph error code, safe message and request ID when available. Check that the API response stays generic and that no request configuration, credentials, headers or signed links appear in the log.
 
 ### L5. SVG badge icons
 - [ ] Member: green medal — shown for charity members

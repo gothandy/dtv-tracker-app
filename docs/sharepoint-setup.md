@@ -145,7 +145,11 @@ The preview slot and local development use `https://dtvolunteers.sharepoint.com/
 
 To make or refresh it, follow [`scripts/preview-site-from-backup/README.md`](../scripts/preview-site-from-backup/README.md): restore, unlock, rename, show IDs (for `config.ts`), set app access. Its last step leaves *DTV Tracker (Preview)* with the preview site only, and no other app on it.
 
-**Tags** come from one term set (`tagsTermSetId` in `config.ts`) in the site-level term group *Site Collection – DTV Tracker* on the production site. A restore doesn't copy term groups, so the preview reads and sets tags from production's term set (tested: this works). Edit tags on production: Tracker site → Site settings → Term store, or the tools page's **Term Store** button.
+**Tags** use one Location term set (`tagsTermSetId` in `backend/config.ts`) owned by the production site. Each app reads the tree through its own site ID. Restoring a site copies saved tag references without copying the term group.
+
+After each restore, open the [classic production Term Store](https://dtvolunteers.sharepoint.com/sites/tracker/_layouts/15/termstoremanager.aspx). Select **Site Collection - DTV Tracker** and add the restored site's full root URL on a separate line in **Site Collection Access**. Preserve existing entries, save and reopen to check. This shares all term sets in the group read-only, including Location and Sponsors. Keep Preview's app access restricted to its own site.
+
+Verify the Preview home and group trail charts. In Sessions choose a year with tagged digs, open **All tags** and check a known trail. A missing site sharing entry can give Graph `404 itemNotFound` even with the correct Location ID.
 
 Non-production sites are named after their slot: `tracker-{slot}`, matching `{slot}.tracker.dtv.org.uk`.
 
@@ -156,7 +160,7 @@ Non-production sites are named after their slot: `tracker-{slot}`, matching `{sl
 | Setup problem page naming `ENTRA_…` settings | Settings missing on this slot; see [configuration.md](configuration.md) |
 | `invalid_client` / AADSTS7000215 / 7000222 | Secret wrong, expired, or from a different registration than `TRACKER_ENTRA_CLIENT_ID` |
 | Access denied (403) loading lists or photos | No site grant for this client ID on this environment's site: run section 3 (or, for the preview site, `set-app-access.ps1` in section 7) |
-| Tags page fails | `TermStore.Read.All` missing or not consented |
+| Tags page fails | Check the group’s Site Collection Access above and admin consent for `TermStore.Read.All` |
 | Sign-in codes don't arrive | Exchange assignment missing or not applied yet (up to an hour): run section 4 |
 | AADSTS50011 on Microsoft sign-in | This address isn't a redirect URI on the registration (section 1, step 3) |
 | AADSTS7000112 (application is disabled) on preview or locally | The Preview registration is switched off, normally by the 2am switch-off: switch it on (section 6) |

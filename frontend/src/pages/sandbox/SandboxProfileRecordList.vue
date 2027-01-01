@@ -162,8 +162,9 @@ function onDeleteRecord(id: number) {
 }
 
 const mockRecords = ref<RecordListItemResponse[]>([
-  { type: 'Privacy Consent', stateName: 'Accept', date: '2025-09-01' },
-  { type: 'Photo Consent', stateName: 'Decline', date: '2025-09-01' },
+  { type: 'Privacy Consent', stateName: 'Accept', date: '2025-09-01', start: '2025-09-01', subtype: 'v1.0', notes: 'alice@example.org' },
+  { type: 'Photo Consent', stateName: 'Accept', date: '2025-08-30', start: '2025-08-30', subtype: 'v1.0', notes: 'old@example.org' },
+  { type: 'Photo Consent', stateName: 'Decline', date: '2025-09-01', subtype: 'v1.0', notes: 'alice@example.org' },
   { type: 'Charity Membership', stateName: 'Accept', date: '2024-04-01' },
   { type: 'Discount Card', stateName: 'Invite', date: '2026-01-15', start: '2026-04-01', end: '2027-03-31' },
   { type: 'Parking Permit', stateName: 'Valid', date: '2026-01-10', end: '2026-12-31', notes: 'AB12 CDE' },

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('./repositories/records-repository', () => ({
-  recordsRepository: { create: vi.fn(), update: vi.fn() },
+  recordsRepository: { create: vi.fn(), update: vi.fn(), getByProfile: vi.fn() },
 }))
 vi.mock('./repositories/states-repository', () => ({
   statesRepository: { getStates: vi.fn() },
@@ -11,7 +11,10 @@ vi.mock('./repositories/decisions-repository', () => ({ logDecision: vi.fn() }))
 import { logDecision } from './repositories/decisions-repository'
 import { recordsRepository } from './repositories/records-repository'
 import { statesRepository } from './repositories/states-repository'
-import { prepareRecordSave, prepareRecordEdit, prepareBulkRecords, saveRecord, saveConsentAnswer, recordDetails } from './record-writer'
+import { applyConsentSubmissions, matchConsentSubmissions, upsertConsentRecords } from './eventbrite-sync'
+import { collectConsent } from './collect-consent'
+import { validateConsentForm, consentEmails } from './consent'
+import { prepareConsentSave, prepareRecordSave, prepareRecordEdit, prepareBulkRecords, saveRecord, saveEventbriteConsent, recordDetails } from './record-writer'
 
 const states = [
   { id: 1, type: 'Photo Consent', name: 'Accept' },
@@ -39,6 +42,58 @@ function valid<T>(result: T | string): T {
   if (typeof result === 'string') throw new Error(result)
   return result
 }
+
+describe('Tracker consent', () => {
+  const email = 'test@example.org'
+  const body = { type: 'Photo Consent', state: 'Accept', notes: email, subtype: 'v1.0', date }
+  const open = { ...record(11, 10, 'Accept'), Start: '2025-01-01', Notes: email, Subtype: 'v1.0' }
+  it('preserves the start when refreshing and closes on withdrawal without reopening', () => {
+    expect(valid(prepareConsentSave(10, body, [], states)).fields).toEqual({ Notes: email, Subtype: 'v1.0', Start: date })
+    expect(valid(prepareConsentSave(10, body, [open], states)).fields).toEqual({ Date: date })
+    const decline = { ...body, state: 'Decline' }
+    expect(valid(prepareConsentSave(10, decline, [open], states)).fields).toEqual({ StateLookupId: 2, Date: date, End: date })
+    expect(valid(prepareConsentSave(10, decline, [], states)).fields).toEqual({ Notes: email, Subtype: 'v1.0' })
+    const closed = { ...open, State: states[1], Date: date, End: date }
+    expect(valid(prepareConsentSave(10, body, [closed], states)).intent).toBe('add')
+    expect(prepareRecordEdit(closed, { state: 'Accept', date }, states)).toContain('closed')
+  })
+  it('preserves earlier agreements when email or terms change and refuses an older response', () => {
+    for (const prior of [{ ...open, Notes: 'other@example.org' }, { ...open, Subtype: 'earlier' }]) {
+      expect(valid(prepareConsentSave(10, body, [prior], states)).intent).toBe('add')
+    }
+    expect(prepareConsentSave(10, { ...body, date: '2024-12-31' }, [open], states)).toContain('predates')
+  })
+  it('uses only verified self-service addresses and refuses ambiguous bulk consent', () => {
+    const user = { role: 'selfservice', email } as Parameters<typeof consentEmails>[0]
+    const other = 'other@example.org'
+    const addresses = consentEmails(user, other + ', TEST@example.org')
+    expect(addresses).toEqual([email])
+    const form = { privacyConsent: true, photoConsent: false, terms: 'v1.0', email }
+    expect(validateConsentForm(form, addresses)).toEqual({ email, terms: 'v1.0', photo: false })
+    expect(validateConsentForm({ ...form, email: other }, addresses)).toContain('Choose')
+    expect(validateConsentForm({ ...form, terms: 'old' }, addresses)).toContain('terms')
+    expect(prepareBulkRecords([10], body, [], states, new Map([[10, [email, other]]]))).toContain('individually')
+    expect(valid(prepareBulkRecords([10], body, [open], states, new Map([[10, addresses]])))[0].fields).toEqual({ Date: date })
+  })
+  it('resumes the second answer after failure, ignores retries and audits fresh same-day submissions', async () => {
+    const privacy = { id: 6, type: 'Privacy Consent', name: 'Accept' }
+    vi.mocked(statesRepository.getStates).mockResolvedValue([...states, privacy])
+    vi.mocked(recordsRepository.getByProfile).mockResolvedValue([open, { ...open, ID: 12, State: privacy }])
+    vi.mocked(recordsRepository.update).mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('retry'))
+    const answer = { photo: true, email, terms: 'v1.0' }
+    await expect(collectConsent(10, 'first', answer)).rejects.toThrow('retry')
+    expect(logDecision).toHaveBeenCalledTimes(1)
+    await collectConsent(10, 'first', answer)
+    await collectConsent(10, 'first', answer)
+    expect(logDecision).toHaveBeenCalledTimes(2)
+    expect(await collectConsent(10, 'first', { ...answer, photo: false })).toContain('different answers')
+    await collectConsent(10, 'second', answer)
+    expect(vi.mocked(logDecision).mock.calls.map(c => [c[0], c[3]])).toEqual([
+      [12, 'Tracker'], [11, 'Tracker'], [12, 'Tracker'], [11, 'Tracker'],
+    ])
+    expect(recordsRepository.create).not.toHaveBeenCalled()
+  })
+})
 
 describe('Record save intent', () => {
   it('creates a distinct item with its Profile, State lookup and decision date', async () => {
@@ -142,19 +197,44 @@ describe('Bulk Add preflight', () => {
   })
 })
 
-describe('consent collector compatibility', () => {
-  it('returns a UK calendar day in the batch and keeps the submitted timestamp on write', async () => {
+describe('Eventbrite booking time', () => {
+  const booking = { profileId: 10, type: 'Photo Consent', state: 'Accept',
+    date: '2026-07-01T23:30:00Z', email: 'test@example.org' } as const
+  it('compares instants across UTC midnight and ignores duplicate or older answers after refresh', async () => {
     const rows = [record(1, 11, 'Accept')]
-    const values = { profileId: 10, type: 'Photo Consent' as const, state: 'Accept', date: '2026-07-01T23:30:00Z' }
-    expect(await saveConsentAnswer(rows, values, 'Eventbrite')).toBe('created')
-    expect(rows[1].Date).toBe('2026-07-02')
-    expect(recordsRepository.create).toHaveBeenCalledWith({ ProfileLookupId: 10, StateLookupId: 1, Date: values.date })
-    expect(await saveConsentAnswer(rows, values, 'Eventbrite')).toBe('unchanged')
-    expect(logDecision).toHaveBeenCalledExactlyOnceWith(50, 1, values.date, 'Eventbrite')
-    expect(recordsRepository.create).toHaveBeenCalledTimes(1)
-    expect(await saveConsentAnswer(rows, { ...values, date }, 'Tracker')).toBe('updated')
-    expect(logDecision).toHaveBeenLastCalledWith(50, 1, date, 'Tracker')
-    expect(recordsRepository.update).toHaveBeenCalledWith(50, { Date: date })
+    expect(await saveEventbriteConsent(rows, booking)).toBe('created')
+    expect(rows[1]).toMatchObject({ Date: booking.date, Start: '2026-07-02', Subtype: 'v1.0', Notes: booking.email })
+    const later = { ...booking, date: '2026-07-02T02:00:00+01:00' }
+    expect(await saveEventbriteConsent(rows, later)).toBe('updated')
+    expect(recordsRepository.update).toHaveBeenCalledExactlyOnceWith(50, { Date: later.date })
+    expect(rows[1].Start).toBe('2026-07-02')
+    const reload = [{ ...rows[1], Date: '2026-07-02T01:00:00Z' }]
+    expect(await saveEventbriteConsent(reload, later)).toBe('unchanged')
+    expect(await saveEventbriteConsent(reload, { ...booking, state: 'Decline' })).toBe('unchanged')
+    expect(await saveEventbriteConsent(reload, { ...booking, date: '' })).toBe('unchanged')
+    expect(logDecision).toHaveBeenCalledTimes(2)
+    expect(logDecision).toHaveBeenLastCalledWith(50, 1, later.date, 'Eventbrite')
+  })
+  it('closes only a matching agreement and starts a fresh one after withdrawal', async () => {
+    const rows = [record(1, 11, 'Accept')]
+    await saveEventbriteConsent(rows, booking)
+    const decline = { ...booking, state: 'Decline' as const, date: '2026-07-02T15:00:00Z' }
+    expect(await saveEventbriteConsent(rows, decline)).toBe('updated')
+    expect(rows[1]).toMatchObject({ End: '2026-07-02', Start: '2026-07-02', Date: decline.date, StateLookupId: 2 })
+    expect(await saveEventbriteConsent(rows, decline)).toBe('unchanged')
+    vi.mocked(recordsRepository.create).mockResolvedValueOnce(51)
+    expect(await saveEventbriteConsent(rows, { ...booking, date: '2026-07-02T15:01:00Z' })).toBe('created')
+    expect(rows[2].End).toBeUndefined()
+    expect(rows[1].End).toBe('2026-07-02')
+    expect(logDecision).toHaveBeenCalledTimes(3)
+  })
+  it('uses the latest instant ahead of ID and keeps the original time on a correction', async () => {
+    const latest = { ...record(8, 10, 'Accept', booking.date), Notes: booking.email, Subtype: 'v1.0' }
+    const older = { ...latest, ID: 9, Date: '2026-07-01T23:10:00Z' }
+    expect(await saveEventbriteConsent([older, latest], { ...booking, date: '2026-07-01T23:20:00Z' })).toBe('unchanged')
+    const corrected = valid(prepareRecordEdit(latest, { date: '2026-07-02', notes: 'updated@example.org' }, states))
+    expect(corrected.fields).toEqual({ Notes: 'updated@example.org' })
+    expect(corrected.date).toBe(booking.date)
   })
 })
 
@@ -186,6 +266,56 @@ describe('manual Record details', () => {
     expect(recordDetails({ ...award, subtype: 'Platinum' })).toBe('Choose a listed value.')
     expect(recordDetails({ ...award, subtype: 'Silver', notes: 'Sample ID' })).toMatchObject({ Subtype: 'Silver', Notes: 'Sample ID' })
     expect(recordDetails({ type: 'Photo Consent', state: 'Accept', date: certificate.date, start: '', end: '', subtype: '' })).toEqual({})
-    expect(recordDetails({ ...certificate, type: 'Photo Consent' })).toContain('not available')
+    expect(recordDetails({ ...certificate, type: 'Newsletter Consent' })).toContain('not available')
+  })
+})
+
+describe('Eventbrite consent import order', () => {
+  const privacy = { question_id: '1', question: 'Personal Data Consent', answer: 'accepted' }
+  const photo = { question_id: '2', question: 'Photo and Video Consent', answer: 'accepted' }
+  const early = {
+    id: 'synthetic', created: '2026-07-01T23:30:00Z', profile: { name: 'Test', email: 'test@example.org' },
+    order: { email: 'booker@example.org' }, status: 'Attending', checked_in: false, answers: [privacy, photo],
+  }
+  const late = { ...early, id: 'another', created: '2026-07-02T08:00:00Z', answers: [privacy, { ...photo, answer: 'declined' }] }
+  beforeEach(() => {
+    vi.mocked(statesRepository.getStates).mockResolvedValue([...states, { id: 6, type: 'Privacy Consent', name: 'Accept' }])
+    vi.mocked(recordsRepository.create).mockResolvedValueOnce(51)
+  })
+  it('handles a partial replay then refreshes Privacy and closes Photo independently', async () => {
+    const rows: any[] = []
+    expect(await upsertConsentRecords(11, { ...early, answers: [privacy] }, rows)).toEqual({ created: 1, updated: 0 })
+    expect(await upsertConsentRecords(11, early, rows)).toEqual({ created: 1, updated: 0 })
+    expect(await upsertConsentRecords(11, late, rows)).toEqual({ created: 0, updated: 2 })
+    expect(rows[0]).toMatchObject({ Notes: early.profile.email, Start: '2026-07-02', Date: late.created })
+    expect(rows[1]).toMatchObject({ End: '2026-07-02', Date: late.created, State: { name: 'Decline' } })
+    expect(logDecision).toHaveBeenCalledTimes(4)
+  })
+  it('defers consent until every session is matched and applies bookings chronologically across sessions', async () => {
+    const match = (attendee: typeof early) => matchConsentSubmissions([attendee],
+      [{ EventbriteAttendeeID: attendee.id, ProfileLookupId: '11' } as any])
+    const first = match(late)
+    const second = match(early)
+    expect(matchConsentSubmissions([early], [])).toEqual({ submissions: [], unmatched: 1 })
+    const link = { EventbriteAttendeeID: early.id, ProfileLookupId: '11' } as any
+    expect(matchConsentSubmissions([early], [link, link])).toEqual({ submissions: [], unmatched: 1 })
+    expect(recordsRepository.create).not.toHaveBeenCalled()
+    expect(logDecision).not.toHaveBeenCalled()
+    const submissions = [...first.submissions, ...second.submissions]
+    const rows: any[] = []
+    expect(await applyConsentSubmissions(submissions, rows)).toEqual({ newRecords: 2, updatedRecords: 2 })
+    expect(vi.mocked(logDecision).mock.calls.map(call => call[2])).toEqual([early.created, early.created, late.created, late.created])
+    expect(rows[1]).toMatchObject({ Start: '2026-07-02', End: '2026-07-02', State: { name: 'Decline' } })
+    expect(await applyConsentSubmissions(submissions, rows)).toEqual({ newRecords: 0, updatedRecords: 0 })
+    expect(logDecision).toHaveBeenCalledTimes(4)
+  })
+  it('skips older bookings from other sessions and repeat imports without backfilling Decisions', async () => {
+    const rows: any[] = []
+    await upsertConsentRecords(11, late, rows)
+    for (const booking of [early, late]) {
+      expect(await upsertConsentRecords(11, booking, rows)).toEqual({ created: 0, updated: 0 })
+    }
+    expect(rows[1]).toMatchObject({ Date: late.created, State: { name: 'Decline' } })
+    expect(logDecision).toHaveBeenCalledTimes(2)
   })
 })

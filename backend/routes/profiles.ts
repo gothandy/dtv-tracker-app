@@ -1,3 +1,4 @@
+import { aggregateTagHours } from '../services/tag-hours';
 import express, { Request, Response, Router } from 'express';
 import { validateEditFields } from '../middleware/validate-edit-fields';
 import { sharePointClient } from '../services/sharepoint-client';
@@ -24,6 +25,7 @@ import {
   profileIdFromSlug,
   toMatchName,
   parseEmails,
+  extractMetadataTags,
 } from '../services/data-layer';
 import { renderEmail } from '../services/email-renderer';
 import { buildProfileTemplateVars } from '../services/email-vars';
@@ -38,7 +40,8 @@ import {
   ENTRY_CANCELLED,
   ENTRY_LABELS,
   ENTRY_EVENTBRITE_ATTENDEE_ID,
-  PROFILE_STATS
+  PROFILE_STATS,
+  SESSION_METADATA
 } from '../services/field-names';
 import type { ProfileListResponse, ProfileResponse, ProfileDetailResponse, ProfileEntryResponse, ProfileGroupHours } from '../../types/api-responses';
 import { trackerAccessForProfileUser } from '../services/tracker-access';
@@ -47,9 +50,9 @@ import { sharePoint } from '../config';
 import { requestOrigin } from '../services/request-origin';
 import { ukToday } from '../../types/uk-date';
 import { buildBadgeLookups, currentRecords, recordProfileId, recordStateName, recordsForProfile, recordType, toRecordResponse } from '../services/records';
-import { saveConsentAnswer } from '../services/record-writer';
+import { consentEmails, validateConsentForm } from '../services/consent';
+import { collectConsent } from '../services/collect-consent';
 import { entryRecordFlags, recordFlags } from '../services/record-rules';
-import type { RecordTypeName } from '../../types/record-types';
 import { hoursInView, matchesHoursFilter, sessionsInView } from '../../types/hours';
 import { matchesProfileRecordFilter, oneRecordPerType } from '../../types/profile-record-filter';
 
@@ -449,10 +452,10 @@ router.post('/profiles/bulk-email', async (req: Request, res: Response) => {
   }
 });
 
-router.post('/profiles/:id/consent', async (req: Request, res: Response) => {
+router.post('/profiles/:id/consent', validateEditFields('privacyConsent', 'photoConsent', 'terms', 'email', 'submissionId'), async (req: Request, res: Response) => {
   try {
-    const profileId = parseInt(String(req.params.id), 10);
-    if (isNaN(profileId)) {
+    const profileId = Number(req.params.id);
+    if (!Number.isSafeInteger(profileId) || profileId < 1) {
       res.status(400).json({ success: false, error: 'Invalid profile ID' });
       return;
     }
@@ -467,20 +470,22 @@ router.post('/profiles/:id/consent', async (req: Request, res: Response) => {
       }
     }
 
-    const { privacyConsent, photoConsent } = req.body;
-    if (privacyConsent !== true) {
-      res.status(400).json({ success: false, error: 'Privacy consent is required' });
+    const { submissionId } = req.body;
+    if (typeof submissionId !== 'string' || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(submissionId)) {
+      res.status(400).json({ success: false, error: 'Reload the consent form before saving.' });
       return;
     }
-
-    const today = new Date().toISOString();
-    const existing = await recordsRepository.getByProfile(profileId);
-
-    // Privacy Consent is always Accepted (backend enforces this); Photo Consent is the volunteer's choice
-    const privacyType: RecordTypeName = 'Privacy Consent';
-    const photoType: RecordTypeName = 'Photo Consent';
-    await saveConsentAnswer(existing, { profileId, type: privacyType, state: 'Accept', date: today }, 'Tracker');
-    await saveConsentAnswer(existing, { profileId, type: photoType, state: photoConsent === true ? 'Accept' : 'Decline', date: today }, 'Tracker');
+    const profile = await profilesRepository.getById(profileId);
+    if (!profile) {
+      res.status(404).json({ success: false, error: 'Profile not found.' });
+      return;
+    }
+    const answer = validateConsentForm(req.body, consentEmails(req.session.user, profile.Email));
+    const problem = typeof answer === 'string' ? answer : await collectConsent(profileId, submissionId, answer);
+    if (problem) {
+      res.status(400).json({ success: false, error: problem });
+      return;
+    }
 
     computeAndSaveProfileStats(profileId).catch(err =>
       console.error(`[Stats] Failed targeted profile update for profile ${profileId}:`, err)
@@ -705,6 +710,34 @@ router.get('/profiles/:slug', async (req: Request, res: Response) => {
     const badges = buildBadgeLookups(profileRecords);
     const records = profileRecords.map(r => toRecordResponse(r, today));
 
+    // Wrap opts in to a calendar-year trail summary using the entries already loaded above.
+    const wrapYear = req.query.wrapYear;
+    let wrapTrailHours: ProfileDetailResponse['wrapTrailHours'];
+    if (typeof wrapYear === 'string' && /^\d{4}$/.test(wrapYear)) {
+      const hoursBySession = new Map<number, number>();
+      for (const entry of profileEntries) {
+        if (entry[ENTRY_CANCELLED]) continue;
+        const hours = parseHours(entry.Hours);
+        if (!entry.Checked && hours <= 0) continue;
+        const sessionId = safeParseLookupId(entry[SESSION_LOOKUP]);
+        if (sessionId === undefined) continue;
+        const day = sessionMap.get(sessionId)?.Date?.slice(0, 10);
+        if (!day || !day.startsWith(`${wrapYear}-`) || day > today) continue;
+        hoursBySession.set(sessionId, (hoursBySession.get(sessionId) ?? 0) + hours);
+      }
+      const rawTagHours = new Map<string, number>();
+      for (const [sessionId, hours] of hoursBySession) {
+        const labels = new Set(extractMetadataTags(sessionMap.get(sessionId)?.[SESSION_METADATA])
+          .map(tag => tag.label.trim()).filter(Boolean));
+        for (const label of labels) {
+          rawTagHours.set(label, (rawTagHours.get(label) ?? 0) + hours);
+        }
+      }
+      wrapTrailHours = Array.from(aggregateTagHours(rawTagHours), ([label, hours]) => ({
+        label, hours: Math.round(hours * 10) / 10, depth: label.split(':').length - 1
+      }));
+    }
+
     const isSelfService = req.session.user?.role === 'selfservice';
     const trustedMicrosoft = req.session.user?.role === 'admin' || req.session.user?.role === 'checkin';
 
@@ -713,6 +746,7 @@ router.get('/profiles/:slug', async (req: Request, res: Response) => {
       slug: profileSlug(profile.name, profile.id),
       name: profile.name,
       emails: profile.emails,
+      consentEmails: consentEmails(req.session.user, spProfile.Email),
       matchName: spProfile.MatchName,
       user: spProfile.User,
       ...(trustedMicrosoft ? { trackerAccess: trackerAccessForProfileUser(spProfile.User) } : {}),
@@ -727,6 +761,7 @@ router.get('/profiles/:slug', async (req: Request, res: Response) => {
       groupHours,
       regularCount: regularsByCrewId.size,
       entries: entryResponses,
+      ...(wrapTrailHours && { wrapTrailHours }),
       records: records.length > 0 ? records : undefined,
       // linkedProfiles and warnings expose other volunteers' data — hidden from self-service
       linkedProfiles: isSelfService ? undefined : (currentEmails.length > 0

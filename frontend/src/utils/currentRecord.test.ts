@@ -10,6 +10,12 @@ describe('isCurrentRecord', () => {
     { id: 5, type: 'Photo Consent', date: '2027-01-01', profileId: 11 },
     { id: 6, type: 'Photo Consent', profileId: 12 },
   ]
+  it('prefers the later decision on the same day even when it has the lower ID', () => {
+    const later = { ...records[1], decisionTime: 2000 }
+    const earlier = { ...records[2], decisionTime: 1000 }
+    expect(isCurrentRecord([earlier, later], later)).toBe(true)
+    expect(isCurrentRecord([earlier, later], earlier)).toBe(false)
+  })
   it('is the latest of the Profile’s Records of the Type, by Date then ID', () => {
     expect(records.filter(r => isCurrentRecord(records, r)).map(r => r.id)).toEqual([3, 4, 5, 6])
   })

@@ -575,6 +575,7 @@ const mockProfile = {
   slug: 'alice-bowen-1',
   name: 'Alice Bowen',
   emails: ['alice@example.com', 'alice.bowen@old.example.com'],
+  consentEmails: ['alice@example.com', 'alice.bowen@old.example.com'],
   matchName: 'alice bowen',
   user: 'alice.bowen@dtv.org.uk',
   isGroup: false,

@@ -51,7 +51,7 @@ Each State appears once in the selector. Preselect it if it is the only option. 
 
 | View | Rule |
 | --- | --- |
-| Profile chip, Profile filter or Tools summary | Use the latest item for that Profile and Type by Date, breaking same-day ties by higher ID. An undated item sorts earliest. Keep earlier items available. |
+| Profile chip, Profile filter or Tools summary | Use the latest item for that Profile and Type by Date, comparing full timestamps and breaking exact ties by higher ID. An undated item sorts earliest. Keep earlier items available. |
 | Records list and its CSV | Show individual items. Download the visible selection in list order with Name, Email, Type, State, Date, Start, End, Subtype and Notes. The Tools summary keeps one result per Profile and Type. |
 | State with one display label | Show the configured label and Date. Keep the saved action name in the selector. |
 | State with an expiry display | Use the beforeEnd label and style through End, then afterEnd. Show End. When End is missing, use Date for display. Compare UK calendar dates. |
@@ -77,7 +77,7 @@ See [worked examples](records/examples.md) for renewals, date boundaries and cha
 
 A closed agreement stays closed except for authorised corrections. A first decline has no acceptance date. Never invent a Start. For a missing answer, there is no decision to save. Use the configured **Decline** State for withdrawal. Withdrawal replaces Date on the Record. Staff investigating a complaint can inspect previous confirmations directly in SharePoint. Tracker determines permission from Records alone.
 
-Changing a Profile email or publishing revised wording cannot by itself establish a new consent. A change of terms that requires fresh agreement needs an actual response. Do not label the previous agreement as withdrawn solely because a different agreement was accepted. How to mark supersession without an explicit withdrawal remains to be settled.
+Changing a Profile email or publishing revised wording cannot by itself establish a new consent. A change of terms that requires fresh agreement needs an actual response. Do not label the previous agreement as withdrawn solely because a different agreement was accepted. Keep the earlier agreement intact. The latest Record for the Type determines current standing, even if an older Record for a different email remains open. Staff can review all agreements through View All.
 
 ### Terms and Email
 
@@ -92,9 +92,13 @@ For self-service, use the verified sign-in email. For staff collecting consent, 
 
 ### Eventbrite submissions
 
-Tracker applies the same consent rules to imports and the Tracker form. Eventbrite supplies the actual answers, submission reference and date where available. A fresh booking can reconfirm consent. A repeated fetch cannot. Match each answer independently, so a retry can recover one missing answer without replaying its partner.
+All Eventbrite bookings so far used v1.0. Keep that version attached to historic submissions if the wording changes later.
 
-Identify the submission independently of its date, email and answer. The attendee ID and question ID are a candidate source reference. Keep the information used to recognise repeat submissions outside Decisions. The exact storage and handling of a changed answer under the same reference remain open. Never advance Date to the time of a sync. An older answer must never displace a later decision, reopen a closed agreement or change its email or terms. Flag conflicting evidence for review when the sequence or agreement cannot be established.
+Run Sync Consent independently from Tools, or after Refresh Events and Fetch New Attendees in Run All and the nightly update. Fetch bookings again for today and future sessions. Match each attendee to a single existing Entry in that session by attendee ID. Count and skip unmatched or ambiguous links. Process the combined submissions oldest first by booking timestamp, regardless of session date. Refreshing one session updates entries and checks configuration. It leaves consent to Sync Consent.
+
+Apply the same consent rules as the Tracker form, independently for Privacy and Photo. Compare the original booking timestamp (`attendee.created`) with the current Record's Date. With no Record, create one. Otherwise process only a strictly later timestamp. Skip equal or older submissions, even when an answer differs. No extra Eventbrite reference is stored for consent. Entry matching still uses the attendee ID.
+
+Use the attendee email and the submitted time. Skip submissions missing either piece of evidence. Never substitute the import time. Preserve the instant in Date and in the audit entry. Use UK calendar days for display and for Start and End. A second booking later the same day can reconfirm or withdraw consent. An exact timestamp tie cannot establish a newer decision. Historical imports do not reconstruct every past decision.
 
 ## Decisions and audit
 

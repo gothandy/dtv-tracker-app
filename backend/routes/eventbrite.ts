@@ -1,4 +1,5 @@
 import express, { Request, Response, Router } from 'express';
+import { logRequestFailure } from '../services/http-client';
 import { groupsRepository } from '../services/repositories/groups-repository';
 import { sessionsRepository } from '../services/repositories/sessions-repository';
 import { entriesRepository } from '../services/repositories/entries-repository';
@@ -8,13 +9,14 @@ import { regularsRepository } from '../services/repositories/regulars-repository
 import { validateArray, validateSession, validateEntry, validateProfile, validateGroup, safeParseLookupId } from '../services/data-layer';
 import { GROUP_LOOKUP, SESSION_LOOKUP } from '../services/field-names';
 import { getAttendees, getOrgEvents, getEventConfigCheck, getCancelledAttendees, EventbriteConfigCheck } from '../services/eventbrite-client';
-import { syncAttendeesForSession } from '../services/eventbrite-sync';
+import { applyConsentSubmissions, matchConsentSubmissions, syncAttendeesForSession, type ConsentSubmission } from '../services/eventbrite-sync';
 import { eventbriteScheduleWarning } from '../services/eventbrite-checks';
 import { runSessionStatsRefresh } from '../services/session-stats';
 import { runProfileStatsRefresh } from '../services/profile-stats';
 import { runBackupExport } from '../services/backup-export';
 import { sharePointClient } from '../services/sharepoint-client';
 import { deleteExpiredLogins } from '../services/auth-store';
+import type { SharePointSession } from '../../types/session';
 import type { UnmatchedEventResponse } from '../../types/api-responses';
 
 const router: Router = express.Router();
@@ -32,8 +34,6 @@ interface SyncAttendeesResult {
   sessionsProcessed: number;
   newProfiles: number;
   newEntries: number;
-  newRecords: number;
-  updatedRecords: number;
   cancelledEntries: number;
 }
 
@@ -86,6 +86,36 @@ async function runSyncSessions(): Promise<SyncSessionsResult> {
   return { totalEvents: orgEvents.length, matchedEvents, newSessions };
 }
 
+function liveEventbriteSessions(sessions: SharePointSession[]) {
+  // Process sessions with Eventbrite IDs that are today or future, chronologically
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return sessions
+    .filter(s => {
+      if (!s.EventbriteEventID || !s.Date) return false;
+      const d = new Date(s.Date);
+      d.setHours(0, 0, 0, 0);
+      return d >= today;
+    })
+    .sort((a, b) => (a.Date || '').localeCompare(b.Date || ''));
+}
+
+async function runSyncConsent() {
+  const sessions = liveEventbriteSessions(validateArray(await sessionsRepository.getAll(), validateSession, 'Session'));
+  const entries = validateArray(await entriesRepository.getAll(), validateEntry, 'Entry');
+  const submissions: ConsentSubmission[] = [];
+  let unmatched = 0;
+  for (const session of sessions) {
+    const attendees = await getAttendees(session.EventbriteEventID!);
+    const links = entries.filter(e => safeParseLookupId(e[SESSION_LOOKUP]) === session.ID);
+    const matches = matchConsentSubmissions(attendees, links);
+    submissions.push(...matches.submissions);
+    unmatched += matches.unmatched;
+  }
+  const result = await applyConsentSubmissions(submissions, await recordsRepository.getAll());
+  return { sessionsProcessed: sessions.length, unmatched, ...result };
+}
+
 async function runSyncAttendees(): Promise<SyncAttendeesResult> {
   const [sessionsRaw, entriesRaw, profilesRaw] = await Promise.all([
     sessionsRepository.getAll(),
@@ -101,27 +131,12 @@ async function runSyncAttendees(): Promise<SyncAttendeesResult> {
     sessions.map(s => [s.ID, (s.Date || '').substring(0, 10)])
   );
 
-  // Process sessions with Eventbrite IDs that are today or future, chronologically
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const liveSessions = sessions
-    .filter(s => {
-      if (!s.EventbriteEventID || !s.Date) return false;
-      const d = new Date(s.Date);
-      d.setHours(0, 0, 0, 0);
-      return d >= today;
-    })
-    .sort((a, b) => (a.Date || '').localeCompare(b.Date || ''));
-
+  const liveSessions = liveEventbriteSessions(sessions);
   console.log(`[Eventbrite Sync] ${liveSessions.length} live sessions with Eventbrite IDs`);
 
   let newProfiles = 0;
   let newEntries = 0;
-  let newRecords = 0;
-  let updatedRecords = 0;
   let cancelledEntries = 0;
-
-  const allRecords = await recordsRepository.getAll();
 
   for (const session of liveSessions) {
     const attendees = await getAttendees(session.EventbriteEventID!);
@@ -132,16 +147,14 @@ async function runSyncAttendees(): Promise<SyncAttendeesResult> {
     if (cancelledAttendees.length > 0)
       console.log(`[Eventbrite Sync] Session ${session.ID}: ${cancelledAttendees.length} cancelled attendees to check`);
 
-    const result = await syncAttendeesForSession(session.ID, attendees, sessionEntries, profiles, allRecords, sessionDateMap, cancelledAttendees);
+    const result = await syncAttendeesForSession(session.ID, attendees, sessionEntries, profiles, sessionDateMap, cancelledAttendees);
     newProfiles += result.newProfiles;
     newEntries += result.newEntries;
-    newRecords += result.newRecords;
-    updatedRecords += result.updatedRecords;
     cancelledEntries += result.cancelledEntries;
   }
 
-  console.log(`[Eventbrite Sync] Done: ${liveSessions.length} sessions, ${newProfiles} new profiles, ${newEntries} new entries, ${cancelledEntries} cancelled, ${newRecords} new records, ${updatedRecords} updated records`);
-  return { sessionsProcessed: liveSessions.length, newProfiles, newEntries, newRecords, updatedRecords, cancelledEntries };
+  console.log(`[Eventbrite Sync] Done: ${liveSessions.length} sessions, ${newProfiles} new profiles, ${newEntries} new entries, ${cancelledEntries} cancelled`);
+  return { sessionsProcessed: liveSessions.length, newProfiles, newEntries, cancelledEntries };
 }
 
 const WARMUP_KEYS = ['groups', 'sessions', 'profiles', 'regulars'] as const;
@@ -170,6 +183,7 @@ async function handleNightlyUpdate(req: Request, res: Response): Promise<void> {
   try {
     const sessionResult = await runSyncSessions();
     const attendeeResult = await runSyncAttendees();
+    const consent = await runSyncConsent();
     const profileStatsResult = await runProfileStatsRefresh();
     const sessionStatsResult = await runSessionStatsRefresh();
     const backupResult = await runBackupExport();
@@ -190,7 +204,8 @@ async function handleNightlyUpdate(req: Request, res: Response): Promise<void> {
     const profileIdsStr = profileStatsResult.updatedIds.length ? ` (${profileStatsResult.updatedIds.join(', ')})` : '';
     const parts = [
       `${sessionResult.totalEvents} events, ${sessionResult.matchedEvents} matched, ${sessionResult.newSessions} new sessions / ${attendeeResult.sessionsProcessed} sessions`,
-      `${attendeeResult.newProfiles} new profiles, ${attendeeResult.newEntries} new entries, ${attendeeResult.cancelledEntries} cancelled, ${attendeeResult.newRecords} new consent records, ${attendeeResult.updatedRecords} updated consent records`,
+      `${attendeeResult.newProfiles} new profiles, ${attendeeResult.newEntries} new entries, ${attendeeResult.cancelledEntries} cancelled`,
+      `Consent: ${consent.newRecords} created, ${consent.updatedRecords} updated, ${consent.unmatched} unmatched`,
       `Profile stats: ${profileStatsResult.updated}/${profileStatsResult.total} updated${profileStatsResult.errors.length ? `, ${profileStatsResult.errors.length} error(s)` : ''}${profileIdsStr}`,
       `Session stats: ${sessionStatsResult.updated}/${sessionStatsResult.total} updated${sessionStatsResult.errors.length ? `, ${sessionStatsResult.errors.length} error(s)` : ''}${sessionIdsStr}`,
       backupResult.updated.length ? `Backup: ${backupResult.updated.join(', ')} updated` : 'Backup: no changes',
@@ -200,9 +215,9 @@ async function handleNightlyUpdate(req: Request, res: Response): Promise<void> {
     const summary = parts.join('<br>\n');
 
     console.log(`[Nightly Update] ${summary}`);
-    res.json({ success: true, data: { summary, sessions: sessionResult, attendees: attendeeResult, profileStats: profileStatsResult, sessionStats: sessionStatsResult, backup: backupResult, cache: { beforeSync: cacheBeforeSync, beforeWarmup: cacheBeforeWarmup } } });
+    res.json({ success: true, data: { summary, sessions: sessionResult, attendees: attendeeResult, consent, profileStats: profileStatsResult, sessionStats: sessionStatsResult, backup: backupResult, cache: { beforeSync: cacheBeforeSync, beforeWarmup: cacheBeforeWarmup } } });
   } catch (error: any) {
-    console.error('Error running nightly update:', error);
+    logRequestFailure('Error running nightly update:', error);
     res.status(500).json({
       success: false,
       error: error.message || 'Failed to run nightly update'
@@ -213,6 +228,22 @@ async function handleNightlyUpdate(req: Request, res: Response): Promise<void> {
 }
 
 router.post('/eventbrite/nightly-update', handleNightlyUpdate);
+
+router.post('/eventbrite/sync-consent', async (_req: Request, res: Response) => {
+  if (syncInProgress) {
+    res.status(409).json({ success: false, error: 'Sync already in progress' });
+    return;
+  }
+  syncInProgress = true;
+  try {
+    res.json({ success: true, data: await runSyncConsent() });
+  } catch (error) {
+    logRequestFailure('Error syncing Eventbrite consent:', error);
+    res.status(500).json({ success: false, error: 'Failed to sync consent' });
+  } finally {
+    syncInProgress = false;
+  }
+});
 
 router.post('/eventbrite/sync-attendees', async (req: Request, res: Response) => {
   if (syncInProgress) {
