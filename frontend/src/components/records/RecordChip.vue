@@ -4,7 +4,7 @@
     :class="record.style ? [`rch-chip--${record.style}`, 'rch-chip--styled'] : ''"
     :disabled="disabled"
   >
-    {{ record.type }} · {{ record.label }}<template v-if="shownDate"> · {{ shownDate }}</template>
+    {{ record.type }} · {{ record.label }}<template v-if="shownDate"> · {{ shownDate }}</template><template v-if="detail"> · {{ detail }}</template>
   </button>
 </template>
 
@@ -18,6 +18,7 @@ import { recordDateText, type RecordStateStyle } from '../../../../types/record-
  */
 const props = defineProps<{
   record: { type: string; label: string; style?: RecordStateStyle; date?: string; displayDate?: string }
+  detail?: string
   disabled?: boolean
 }>()
 
@@ -26,6 +27,7 @@ const shownDate = computed(() => recordDateText(props.record))
 
 <style scoped>
 .rch-chip {
+  max-width: 100%; overflow-wrap: anywhere;
   display: inline-flex;
   align-items: center;
   padding: 0.2rem 0.6rem;

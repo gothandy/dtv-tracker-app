@@ -1,4 +1,4 @@
-import { targetStates } from './target-states.test-fixture'
+import { sampleStates as targetStates } from '../../types/sample-record-states'
 import { describe, it, expect } from 'vitest'
 import { buildProfileStats, buildSessionLookups, findLinkedProfileIds, findPossibleDuplicates } from './profile-stats'
 

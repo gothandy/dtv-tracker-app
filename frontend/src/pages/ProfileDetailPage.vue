@@ -192,7 +192,8 @@ import ProfileEntryList from '../components/profiles/ProfileEntryList.vue'
 import ProfileDetailActions from '../components/profiles/ProfileDetailActions.vue'
 import ProfileWarnings from '../components/profiles/ProfileWarnings.vue'
 import ProfileLinkedAccounts from '../components/profiles/ProfileLinkedAccounts.vue'
-import { isCurrentRecord } from '../utils/currentRecord'
+import { membershipStanding } from '../../../types/record-state'
+import { ukToday } from '../../../types/uk-date'
 import ProfileRecordList from '../components/profiles/ProfileRecordList.vue'
 import RegularList from '../components/RegularList.vue'
 import EntryListItem from '../components/entries/EntryListItem.vue'
@@ -317,10 +318,7 @@ watch(
   }
 )
 
-const isMember = computed(() => {
-  const records = store.profile?.records ?? []
-  return records.some(r => r.type === 'Charity Membership' && r.stateName === 'Accept' && isCurrentRecord(records, r))
-})
+const isMember = computed(() => membershipStanding(store.profile?.records ?? [], ukToday()).isMember)
 
 async function onDeleteProfile() {
   if (!store.profile) return
@@ -391,6 +389,7 @@ async function onTransferProfile(data: TransferProfilePayload) {
     ]
     if (d.emailAdded) summary.push(`Email ${d.emailAdded} added to target`)
     if (d.emailAddError) summary.push(`Warning: ${d.emailAddError}`)
+    if (d.deleteWarning) summary.push(d.deleteWarning)
     if (d.deleted) summary.push('Source profile deleted')
 
     // Admin-only action — plain alert is appropriate here

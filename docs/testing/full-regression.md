@@ -597,6 +597,9 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 - [ ] URL query param `?warnings=Possible+Duplicate` persists on page reload and correctly pre-selects the filter
 
 ### M9. Profile detail
+- [ ] In the Records Sandbox, verify a valid card alongside Ready to collect, a valid permit alongside Submit, and only the latest DofE award. Earlier awards remain in the full list.
+- [ ] Check Parking Permit Accept with blank details, Submit with one or two registrations and rejection of a third line. Registration details appear on editable chips only.
+- [ ] Confirm Edit on an ended membership explains how to rejoin. Cancel leaves it untouched. Add a new membership and verify the original period remains.
 - [ ] `GET /api/profiles/:slug` — slug format is `name-id` (e.g. `gary-downs-42`); resolves correctly even when two profiles share a name
 - [ ] `GET /api/records/options` — populate record dropdowns
 - [ ] `GET /auth/me` — determines inline hours editing permissions

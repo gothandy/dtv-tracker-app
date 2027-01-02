@@ -36,9 +36,10 @@ beforeEach(() => {
 })
 
 const date = '2026-11-03'
+const period = { start: '2026-09-01', end: '2027-08-31' }
 const award = {
   ...record(7, 10, 'Request'), StateLookupId: 3,
-  Start: '2026-09-01', End: '2027-08-31', Subtype: 'Bronze', Notes: '12345',
+  Subtype: 'Bronze', Notes: '12345',
 }
 function valid<T>(result: T | string): T {
   if (typeof result === 'string') throw new Error(result)
@@ -108,20 +109,20 @@ describe('Record save intent', () => {
   })
 
   it('keeps the selected award and its details when the State changes', async () => {
-    const plan = valid(prepareRecordEdit(award, { state: 'Approve', date }, states))
+    const plan = valid(prepareRecordEdit(award, { state: 'Approve', date, ...period }, states))
     expect(plan.intent).toBe('decision')
     const result = await saveRecord(plan)
     expect(result).toMatchObject({ ...award, StateLookupId: 4, State: states[3], Date: date })
-    expect(recordsRepository.update).toHaveBeenCalledWith(7, { StateLookupId: 4, Date: date })
+    expect(recordsRepository.update).toHaveBeenCalledWith(7, { Start: period.start, End: period.end, StateLookupId: 4, Date: date })
     expect(logDecision).toHaveBeenCalledExactlyOnceWith(7, 4, date, 'Tracker')
     expect(recordsRepository.create).not.toHaveBeenCalled()
   })
 
   it('can correct a mistaken State without changing the original date', async () => {
-    const plan = valid(prepareRecordEdit(award, { state: 'Approve', intent: 'correction' }, states))
+    const plan = valid(prepareRecordEdit(award, { state: 'Approve', ...period, intent: 'correction' }, states))
     expect(plan.intent).toBe('correction')
     expect((await saveRecord(plan)).Date).toBe(award.Date)
-    expect(recordsRepository.update).toHaveBeenCalledWith(7, { StateLookupId: 4 })
+    expect(recordsRepository.update).toHaveBeenCalledWith(7, { Start: period.start, End: period.end, StateLookupId: 4 })
     expect(logDecision).toHaveBeenCalledExactlyOnceWith(7, 4, award.Date, 'Tracker')
   })
 
@@ -216,7 +217,7 @@ describe('Bulk Add preflight', () => {
   })
 
   it('de-duplicates Profile IDs and keeps the ID of a single existing award', async () => {
-    const plans = valid(prepareBulkRecords([10, '10'], { type: 'DofE', state: 'Approve', date }, [award], states))
+    const plans = valid(prepareBulkRecords([10, '10'], { type: 'DofE', state: 'Approve', date }, [{ ...award, State: states[3], StateLookupId: 4, Start: period.start, End: period.end }], states))
     expect(plans).toHaveLength(1)
     expect(await saveRecord(plans[0])).toMatchObject({ ID: 7, Subtype: 'Bronze', StateLookupId: 4 })
     expect(logDecision).toHaveBeenCalledExactlyOnceWith(7, 4, date, 'Tracker')
@@ -293,7 +294,7 @@ describe('manual Record details', () => {
   })
 
   it('enforces the configured level and prevents details for a hidden field', () => {
-    const award = { ...certificate, type: 'DofE', state: 'Request', start: '2026-09-01' }
+    const award = { type: 'DofE', state: 'Request', date }
     expect(recordDetails({ ...award, subtype: 'Platinum' })).toBe('Choose a listed value.')
     expect(recordDetails({ ...award, subtype: 'Silver', notes: 'Sample ID' })).toMatchObject({ Subtype: 'Silver', Notes: 'Sample ID' })
     expect(recordDetails({ type: 'Photo Consent', state: 'Accept', date: certificate.date, start: '', end: '', subtype: '' })).toEqual({})
@@ -361,4 +362,16 @@ describe('Eventbrite consent import order', () => {
     expect(rows[1]).toMatchObject({ Date: late.created, State: { name: 'Decline' } })
     expect(logDecision).toHaveBeenCalledTimes(2)
   })
+})
+
+it('preserves the ended membership when inviting someone to rejoin', async () => {
+  const type = 'Charity Membership'
+  const states = [{ id: 20, type, name: 'End' }, { id: 21, type, name: 'Invite' }]
+  const ended = { ...record(5, 10, 'End'), State: states[0], Start: '2024-01-01', End: '2025-01-01' }
+  const form = { type, state: 'Invite', date }
+  expect(prepareRecordEdit(ended, form, states)).toContain('new Record')
+  const [save] = valid(prepareBulkRecords([10], form, [ended], states))
+  expect((await saveRecord(save)).ID).toBe(50)
+  expect(recordsRepository.update).not.toHaveBeenCalled()
+  expect(ended.End).toBe('2025-01-01')
 })

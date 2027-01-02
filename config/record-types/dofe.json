@@ -1,9 +1,11 @@
 {
   "name": "DofE",
   "start": {
+    "states": ["Approve", "Complete", "Submit"],
     "required": true
   },
   "end": {
+    "states": ["Approve", "Complete", "Submit"],
     "required": true
   },
   "subtype": {

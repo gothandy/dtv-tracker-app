@@ -61,7 +61,8 @@
       </FormRow>
     </FormLayout>
   </ModalLayout>
-  <ConfirmModal v-if="confirming" title="Change State?" :body="`Update this Record to ${form.state}?`"
+  <ConfirmModal v-if="confirming" :title="correctingEnd ? 'Correct ended membership?' : 'Change State?'"
+    :body="correctingEnd ? 'This changes the original membership. If the volunteer is rejoining, cancel and add a new Record.' : `Update this Record to ${form.state}?`"
     confirm-label="Save" confirm-icon="save" @close="confirming = false" @confirm="submit" />
 </template>
 
@@ -101,6 +102,7 @@ const listId = useId()
 const attempted = ref(false)
 const confirming = ref(false)
 const saved = props.record
+const correctingEnd = saved?.type === 'Charity Membership' && saved.stateName === 'End'
 const form = reactive<RecordFormValues>({
   type: saved?.type ?? '',
   state: saved?.stateName ?? '',
@@ -112,7 +114,7 @@ const form = reactive<RecordFormValues>({
 })
 const types = computed(() => stateTypes(props.states))
 const available = computed(() => statesOfType(props.states, form.type))
-const fields = computed(() => recordFormOptions(form.type))
+const fields = computed(() => recordFormOptions(form.type, form.state))
 const suggestions = computed(() => subtypeSuggestions(props.records, form.type))
 const problem = computed(() => recordFormError(form))
 
@@ -126,7 +128,12 @@ watch(() => form.type, type => {
   Object.assign(form, initialDetails(type, ukToday()))
 })
 watch(() => form.state, state => {
-  if (saved) form.date = state === saved.stateName ? saved.date.slice(0, 10) : ukToday()
+  if (saved) form.date = correctingEnd || state === saved.stateName ? saved.date.slice(0, 10) : ukToday()
+  const defaults = initialDetails(form.type, form.date, state)
+  for (const key of ['start', 'end'] as const) {
+    if (!fields.value[key]) form[key] = ''
+    else if (!form[key]) form[key] = saved?.[key]?.slice(0, 10) || defaults[key]
+  }
 })
 
 function save() {
@@ -141,7 +148,7 @@ function submit() {
   const payload = { ...form, subtype: form.subtype.trim(), notes: form.notes.trim() }
   if (saved) {
     const { type, ...changes } = payload
-    emit('save', { ...changes, intent: form.state === saved.stateName ? 'correction' : 'decision' })
+    emit('save', { ...changes, intent: correctingEnd || form.state === saved.stateName ? 'correction' : 'decision' })
   } else emit('add', payload)
 }
 </script>

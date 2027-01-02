@@ -32,6 +32,11 @@ export function recordDetails(body: Record<string, unknown>, existing?: SharePoi
     }
     if (value.trim() !== (existing?.[keys[key]] ?? '')) fields[keys[key]] = value.trim();
   }
+  // Rejoining is a separate item. Preserve the dates of the ended membership.
+  if (type === 'Charity Membership' && existing?.State?.name === 'End' &&
+      state !== 'End' && body.intent !== 'correction') {
+    return 'Add a new Record to rejoin after membership has ended.';
+  }
   const error = recordFormError({
     type, state, date,
     start: fields.Start ?? existing?.Start ?? '',
@@ -167,7 +172,8 @@ export function prepareBulkRecords(
     if (typeof id !== 'number' || !Number.isSafeInteger(id) || id < 1) return 'Invalid profile ID.';
     if (seen.has(id)) continue;
     seen.add(id);
-    const items = byProfile.get(id) ?? [];
+    const items = (byProfile.get(id) ?? []).filter(item =>
+      !(body.type === 'Charity Membership' && item.State?.name === 'End' && body.state !== 'End'));
     if (isConsentType(body.type)) {
       const emails = addresses.get(id) ?? [];
       if (emails.length !== 1) return `Profile ${id}: Collect consent individually to confirm the email address.`;

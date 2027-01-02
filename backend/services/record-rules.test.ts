@@ -1,4 +1,4 @@
-import { targetStates } from './target-states.test-fixture'
+import { sampleStates as targetStates } from '../../types/sample-record-states'
 import { RECORD_TYPE_NAMES, RULE_STATES } from '../../types/record-types'
 import { findState, toRecordResponse } from './records'
 import { describe, it, expect } from 'vitest'

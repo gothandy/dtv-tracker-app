@@ -1,3 +1,5 @@
+import { RULE_STATES } from './record-types';
+
 interface Variant {
   label: string;
   style?: string;
@@ -67,4 +69,24 @@ export function compareRecordDates(
   const dayB = b.date?.slice(0, 10) ?? '';
   if (dayA !== dayB) return dayA < dayB ? -1 : 1;
   return (a.decisionTime ?? 0) - (b.decisionTime ?? 0) || a.id - b.id;
+}
+
+/** Check one Profile's admission periods. A meeting on a boundary day needs evidence of timing. */
+export function membershipStanding(records: { type: string; stateName: string; start?: string; end?: string }[], day: string) {
+  let active = 0;
+  let needsReview = false;
+  for (const record of records) {
+    if (record.type !== RULE_STATES.member.type) continue;
+    const state = record.stateName;
+    if (state !== RULE_STATES.member.name && state !== 'End') continue;
+    const start = record.start?.slice(0, 10);
+    const end = record.end?.slice(0, 10);
+    if (!start || (state === 'End' && !end) || (end && end < start)) {
+      needsReview = true;
+      continue;
+    }
+    if (day === start || day === end) needsReview = true;
+    if (day >= start && (!end || day < end)) active++;
+  }
+  return { isMember: active > 0, needsReview: needsReview || active > 1 };
 }

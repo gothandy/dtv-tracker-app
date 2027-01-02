@@ -946,10 +946,21 @@ router.post('/profiles/:slug/transfer', async (req: Request, res: Response) => {
 
     sharePointClient.clearCache();
 
-    // Delete source profile if requested
-    const deleted = !!deleteAfter;
-    if (deleted) {
-      await profilesRepository.delete(sourceProfile.ID);
+    // A new booking or consent may have arrived while the transfer was running.
+    let deleted = false;
+    let deleteWarning: string | undefined;
+    if (deleteAfter === true) {
+      const [entriesNow, regularsNow, recordsNow] = await Promise.all([
+        entriesRepository.getAll(), regularsRepository.getAll(), recordsRepository.getAll(),
+      ]);
+      if (entriesNow.some(e => safeParseLookupId(e[PROFILE_LOOKUP]) === sourceProfile.ID) ||
+          regularsNow.some(r => safeParseLookupId(r[PROFILE_LOOKUP]) === sourceProfile.ID) ||
+          recordsForProfile(recordsNow, sourceProfile.ID).length) {
+        deleteWarning = 'Source profile retained because linked items remain. Review it before retrying Transfer.';
+      } else {
+        await profilesRepository.delete(sourceProfile.ID);
+        deleted = true;
+      }
     }
 
     // Update stats for target (all entries now belong to it); also source if kept
@@ -967,7 +978,7 @@ router.post('/profiles/:slug/transfer', async (req: Request, res: Response) => {
 
     res.json({
       success: true,
-      data: { entriesTransferred, regularsTransferred, recordsTransferred, emailAdded, emailAddError, deleted, targetSlug }
+      data: { entriesTransferred, regularsTransferred, recordsTransferred, emailAdded, emailAddError, deleted, deleteWarning, targetSlug }
     });
   } catch (error: any) {
     console.error('Error transferring profile:', error);

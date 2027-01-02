@@ -1,3 +1,4 @@
+import type { RecordResponse } from '../../../types/api-responses'
 import { compareRecordDates } from '../../../types/record-state'
 
 /**
@@ -10,4 +11,12 @@ export function isCurrentRecord(records: RecordKey[], record: RecordKey): boolea
   return !records.some(r =>
     r.id !== record.id && r.type === record.type && r.profileId === record.profileId &&
     compareRecordDates(r, record) > 0)
+}
+
+/** Keep the current entitlement visible while a newer cycle is being processed. */
+export function profileSummary(records: RecordResponse[], day: string) {
+  return records.filter(r => isCurrentRecord(records, r) ||
+    ((r.type === 'Discount Card' || r.type === 'Parking Permit') &&
+      r.stateName === 'Valid' && !!r.end && day <= r.end.slice(0, 10) &&
+      (!r.start || day >= r.start.slice(0, 10))))
 }

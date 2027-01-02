@@ -7,9 +7,9 @@
 import { ukDate, ukToday } from '../../types/uk-date';
 import { recordFormOptions, subtypeSuggestions, type SubtypeSource } from '../../types/record-form';
 import { SharePointRecord } from '../../types/sharepoint';
-import { RULE_STATES, type RecordTypeName } from '../../types/record-types';
+import type { RecordTypeName } from '../../types/record-types';
 import type { RecordResponse } from '../../types/api-responses';
-import { compareRecordDates, recordDisplay, type RecordState } from '../../types/record-state';
+import { membershipStanding, compareRecordDates, recordDisplay, type RecordState } from '../../types/record-state';
 import { safeParseLookupId } from './data-layer';
 
 /** The ID of the Profile this Record belongs to. */
@@ -112,24 +112,10 @@ export function toRecordResponse(record: SharePointRecord, onDate: string): Reco
   };
 }
 
-/** Check one Profile's admission periods. A meeting on a boundary day needs evidence of timing. */
 export function membershipOn(records: SharePointRecord[], day: string) {
-  let active = 0;
-  let needsReview = false;
-  for (const record of records) {
-    if (!isOfType(record, RULE_STATES.member.type)) continue;
-    const state = recordStateName(record);
-    if (state !== RULE_STATES.member.name && state !== 'End') continue;
-    const start = record.Start?.slice(0, 10);
-    const end = record.End?.slice(0, 10);
-    if (!start || (state === 'End' && !end) || (end && end < start)) {
-      needsReview = true;
-      continue;
-    }
-    if (day === start || day === end) needsReview = true;
-    if (day >= start && (!end || day < end)) active++;
-  }
-  return { isMember: active > 0, needsReview: needsReview || active > 1 };
+  return membershipStanding(records.map(r => ({
+    type: recordType(r), stateName: recordStateName(r), start: r.Start, end: r.End,
+  })), day);
 }
 
 /** Membership spans all periods. The card summary uses the latest item. */
@@ -141,7 +127,7 @@ export function buildBadgeLookups(records: SharePointRecord[], day = ukToday()):
   const cardStatusMap = new Map<number, string>();
   for (const record of records) {
     const pid = recordProfileId(record);
-    if (pid !== undefined && membershipOn([record], day).isMember) memberIds.add(pid);
+    if (pid !== undefined && isOfType(record, 'Charity Membership') && membershipOn([record], day).isMember) memberIds.add(pid);
   }
   for (const r of currentRecords(records)) {
     const pid = recordProfileId(r)!;
