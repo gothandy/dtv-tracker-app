@@ -174,7 +174,7 @@ The `Stats` JSON field caches values derived from the Entries and Records lists 
 - **hoursByFY**: dictionary of hours per financial year (e.g. `{ "FY2025": 120.0, "FY2026": 45.5 }`)
 - **sessionsByFY**: dictionary of session count per financial year
 - **sessionIds**: ordered list of session IDs the volunteer has attended; `sessionIds[0]` is their first-ever session (used to derive `isNew`)
-- **isMember** is true for the current Charity Membership State Accept.
+- **isMember** reports membership today from [approved periods](features/records.md#charity-membership). Accept alone records an application.
 - **cardStatus**: discount card status — "Accepted", "Invited", or null
 - **isFirstAider**: true if the profile holds a valid (non-expired) First Aid Certificate record
 - **noPhoto** is true when the current Photo Consent answer is missing or declined.
@@ -260,8 +260,8 @@ Each row in `Lists/Records` represents one item belonging to a Profile. See [Rec
 | Profile | Lookup to Profiles | Volunteer who owns this item. Graph field `ProfileLookupId` |
 | State | Lookup to States | Current State and its Type. Graph field `StateLookupId` |
 | Date | Date and Time | Timestamp of the decision establishing or reconfirming the saved State. Compare instants and display the UK calendar day |
-| Start | Date only | First applicable day where known. Unused for Privacy and Photo Consent |
-| End | Date only | Last applicable day, inclusive. Unused for Privacy and Photo Consent |
+| Start | Date only | First applicable day where known, including effective admission for membership. Unused for Privacy and Photo Consent |
+| End | Date only | Last applicable day for expiry-based items. Effective cessation date for membership. Unused for Privacy and Photo Consent |
 | Subtype | Single line of text | Classification such as certificate name or DofE level. Terms version for Privacy and Photo Consent |
 | Notes | Multiple lines of text | Plain text, append changes off. Up to 255 characters in the form. The current Privacy and Photo forms label this Email. See [submission evidence](features/records.md#terms-and-email) |
 | Created, Modified | System timestamps | When SharePoint created and last changed the row |
@@ -274,7 +274,7 @@ Tracker resolves `Lists/States` at startup. Maintain one definition per **Record
 
 | Internal name | SharePoint type | Meaning |
 | --- | --- | --- |
-| Title | Single line of text | Readable lookup label, for example Charity Membership Accept |
+| Title | Single line of text | Readable lookup label, for example Charity Membership Approve |
 | RecordType | Choice | Type shared with the Record Type definitions |
 | Name | Single line of text | Saved State name offered in the selector, for example Accept |
 | Config | Multiple lines of text | Plain JSON text with append changes off. Contains display variants and an optional entry icon rule |
@@ -386,7 +386,7 @@ Each context's variables are listed, with descriptions, in `TEMPLATE_VARIABLES` 
 - Field name constants are defined in `services/field-names.ts` — use these instead of hardcoded strings.
 
 ### Calculated Fields
-- The app calculates all derived values (hours, registrations, financial year, membership) from source entries at query time.
+- The app calculates all derived values (hours, registrations, financial year, membership) from their source data. Use membership Records for dated membership enquiries.
 - No Power Automate flows update fields. The app is the sole source of truth for derived data.
 - Server-side caching (5-minute TTL) keeps this performant despite recalculating on each request.
 

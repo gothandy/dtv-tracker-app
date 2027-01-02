@@ -179,12 +179,8 @@
       "display": {
         "stateDate": {
           "label": "Accepted",
-          "style": "Active"
+          "style": "Info"
         }
-      },
-      "entryIcon": {
-        "name": "Member",
-        "logic": "Current"
       }
     }
   },
@@ -202,13 +198,39 @@
     }
   },
   {
-    "Title": "Charity Membership Remove",
+    "Title": "Charity Membership Approve",
     "RecordType": "Charity Membership",
-    "Name": "Remove",
+    "Name": "Approve",
     "Config": {
       "display": {
         "stateDate": {
-          "label": "Removed",
+          "label": "Approved",
+          "style": "Active"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Charity Membership Refuse",
+    "RecordType": "Charity Membership",
+    "Name": "Refuse",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Refused",
+          "style": "Warn"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Charity Membership End",
+    "RecordType": "Charity Membership",
+    "Name": "End",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Ended",
           "style": "Warn"
         }
       }

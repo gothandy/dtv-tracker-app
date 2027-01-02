@@ -110,7 +110,7 @@ Profile Stats feed into session stats via the `new` count. They are stored on ea
 | `regularGroupIds` | group IDs where the volunteer is listed as a Regular |
 | `repeatGroupIds` | group IDs where the volunteer has any non-cancelled attendance (stored; not used for per-viewer flags) |
 | `linkedProfileIds` | other profile IDs sharing the same email address |
-| `isMember` | latest Charity Membership State is Accept |
+| `isMember` | an approved membership period covers today. Use the underlying periods for historical enquiries |
 | `cardStatus` | latest Discount Card State |
 | `isFirstAider` | has a verified First Aid Certificate covering today, including its expiry day |
 | `isDofE` | has an approved DofE participation window covering today |

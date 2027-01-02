@@ -29,7 +29,7 @@ A certificate that expires on 31 March still has the saved State **Valid** on 1 
 | --- | --- | --- |
 | Privacy Consent, Photo Consent | [Every answer](#consent) for that Profile, Type and terms version, including withdrawal and later reacceptance | First response for that Type or a response to a new terms version |
 | Newsletter Consent, Facebook Group | Invitation and response for that Profile and Type | First item for that Type |
-| Charity Membership | Invitation, response and removal within one membership process | First application or a fresh process after decline or removal, including rejoining |
+| Charity Membership | [Invitation, application, admission and any subsequent end of membership](#charity-membership) | A fresh application, including rejoining after membership ends |
 | First Aid Certificate | Staff verification and corrections to that certificate | A different or renewed certificate |
 | Discount Card, Parking Permit | Invitation, acceptance and issue for one cycle | The next card or permit, even if the previous one is still valid |
 | Bike Park Wales | Offer, response and redemption of this pass | Another pass |
@@ -37,7 +37,37 @@ A certificate that expires on 31 March still has the saved State **Valid** on 1 
 
 **Add** creates an item. **Edit** saves the selected item in place. A correction fixes the saved facts. A State change records what happened to that item. Both retain its ID. Staff can choose any State configured for the Type, including when entering an outcome directly. There is no required sequence or Previous field. Confirm a State change before saving. Cancel leaves the item untouched.
 
-**Charity Membership.** Keep the invitation, response and any later removal together. When someone rejoins, leave the earlier outcome intact and add a new Record, starting with Invite or directly with Accept. Correcting an erroneous removal still targets the original ID. Only the latest membership Record determines current standing. Its Date is the date of that decision. When the current State is Accept, Date gives the start of that membership provided the acceptance has not been reconfirmed. Once removed, Date records removal. Earlier decisions can be inspected in SharePoint.
+## Charity Membership
+
+**Purpose.** Answer “Who was a member on this date?” for charity governance, including general meetings. Keep the history of each membership period. Tracker records outcomes. It does not decide applications, conduct appeals, count votes or send constitutional notices.
+
+### What the constitution says
+
+See the [DTV CIO Constitution, last amended 4 July 2024](https://tracker.dtv.org.uk/docs/charity/constitution/dtv-cio-constitution.pdf). Clause numbers below refer to that document.
+
+- **Eligibility and duty, 9(1)(a) and 9(3).** Membership is open to those interested in furthering the CIO’s purposes. Applying signifies agreement to join and acceptance of the duty to exercise membership powers in good faith in the way the member considers most likely to further those purposes. Individuals, corporate bodies and representatives of unincorporated organisations can qualify.
+- **Admission, 9(1)(b).** Trustees may specify a reasonable application method. They may refuse an application if they believe refusal serves the CIO’s best interests. They must give the applicant reasons within **21 days of the refusal decision** and offer an appeal. Trustees must consider any appeal fairly and communicate the outcome. A decision confirming refusal is final. The clause specifies neither an invitation nor a mandatory trustee vote on every admission.
+- **Transfer, 9(2).** Membership generally cannot pass to another person. The exception concerns replacing the representative of an unincorporated organisation and takes effect only once the CIO receives written notification. Combining duplicate Profiles for the same person must preserve their original membership Records.
+- **Termination, 9(4)(a).** Membership ends on death, cessation of the relevant organisation, the member sending the trustees notice of resignation, failure to pay in full a sum owed to the CIO within six months of its due date, or removal by trustee resolution in the CIO’s best interests. Resignation does not require a removal vote.
+- **Trustee removal, 9(4)(b).** Before deciding, trustees must explain the proposed removal to the member and allow **at least 21 clear days** for representations. At a duly constituted trustee meeting they must consider removal and any representations, allowing the member or their representative to present them in person if the member wishes. A proposal or notice leaves membership in force. Record End for this route only once the required resolution takes effect.
+- **Voting and registers, 10(3)(c), 11(6)(a) and 23.** Each member has one vote at a general meeting. For an ordinary written resolution outside a meeting, use membership on the date the proposal was first circulated. Clause 23 requires compliance with the General Regulations on keeping and providing access to the combined register of members and charity trustees. A volunteer Profile report alone does not establish that the full register is covered.
+
+### DTV practice and Tracker States
+
+DTV’s stated practice is to invite volunteers who meet the current threshold of at least 15 volunteering hours a year. The form explains the member’s responsibilities. DTV normally checks applications against policy. Trustees may override the usual outcome either way, with exceptions referred for a trustee vote. The hours criterion, invitation and internal approval process are policy choices. The constitution contains no hours threshold. Low hours may prompt review but cannot by themselves establish refusal, lapse or removal.
+
+| State | Display | Event to record |
+| --- | --- | --- |
+| Invite | Invited | DTV sent an invitation. |
+| Accept | Accepted | The volunteer submitted the application agreeing to membership and its duties. Approval is pending. |
+| Decline | Declined | The volunteer declined the invitation. |
+| Approve | Approved | DTV confirmed admission. Set Start to the effective date of membership. |
+| Refuse | Refused | Trustees refused the application. Handle reasons and appeals outside Tracker. If the appeal results in admission, record Approve on this item. |
+| End | Ended | Membership ceased under clause 9(4). Preserve Start and record the effective cessation date in End. |
+
+**Dates and history.** Date records the event or decision shown by the State. Keep Start and End empty before admission. A subsequent End preserves the original admission date. Rejoining starts another Record. Correct a mistaken entry on its original ID. Look across all membership periods on the Profile, including ended ones. A pending application or refusal confers no membership.
+
+For a date enquiry, count a confirmed period from Start until membership ceases. Flag unknown dates, overlapping periods and changes on the day of a meeting for checking against the underlying evidence. A date-only field cannot establish whether a person resigned before or after a vote on the same day. Never infer membership from hours, an invitation, a form submission or the date of data entry. See the [worked example](records/examples.md#charity-membership).
 
 ## How to read a row
 
@@ -53,7 +83,7 @@ The [SharePoint schema](../sharepoint-schema.md#6-records-list) defines storage.
 
 ## Decisions and periods by Type
 
-These are the 31 saved States. Each row lists choices, with no required order. A blank period has no universal meaning.
+These are the 33 target States. Each row lists choices, with no required order. A blank period has no universal meaning.
 
 | Type | State choices | Meaning of Start and End |
 | --- | --- | --- |
@@ -61,7 +91,7 @@ These are the 31 saved States. Each row lists choices, with no required order. A
 | Photo Consent | Accept, Decline | Unused |
 | Newsletter Consent | Invite, Accept, Decline | Unused |
 | Facebook Group | Invite, Accept, Decline | Unused |
-| Charity Membership | Invite, Accept, Decline, Remove | Unused. Accept establishes membership. Rejoining starts a new Record. |
+| Charity Membership | Invite, Accept, Decline, Approve, Refuse, End | Effective admission and cessation. Rejoining starts a new Record. |
 | First Aid Certificate | Valid | Issued if known, expires. Date is when staff checked the certificate. |
 | Discount Card | Invite, Accept, Decline, Valid | Card validity. Accept can precede issue. |
 | Parking Permit | Invite, Accept, Decline, Valid | Permit validity. Accept can precede issue. |
@@ -74,7 +104,7 @@ Each State appears once in the selector. Preselect it if it is the only option. 
 
 - `display.stateDate` supplies the label and style for a State that displays Date.
 - `display.beforeEnd` and `display.afterEnd` are two presentations of a single State. Store both on the same States row. Types using these variants expose Start and End and require End in every State.
-- `entryIcon` belongs to the State. Its logic is `Current` for current membership, `Missing` for consent warnings or `Between` for an applicable period. If there is no rule, the State contributes no icon.
+- `entryIcon` belongs to the State. Its logic is `Missing` for consent warnings or `Between` for an applicable period. If there is no rule, the State contributes no icon.
 - The display styles are Active, Info and Warn. With no style set, use the default appearance.
 
 ## What to display
@@ -85,7 +115,8 @@ Each State appears once in the selector. Preselect it if it is the only option. 
 | Records list and its CSV | Show individual items. Download the visible selection in list order with Name, Email, Type, State, Date, Start, End, Subtype and Notes. The Tools summary keeps one result per Profile and Type. |
 | State with one display label | Show the configured label and Date. Keep the saved action name in the selector. |
 | State with an expiry display | Use the beforeEnd label and style through End, then afterEnd. Show End. When End is missing, use Date for display. Compare UK calendar dates. |
-| Membership and consent icons | Use current standing even when viewing an earlier session. Show Member only for current membership Accept. Warn when Privacy or Photo consent is missing or declined. Keep missing and declined media consent distinguishable. |
+| Membership | Use the approved periods for Profile membership and dated enquiries. Omit membership badges from Sessions and Entries. |
+| Consent icons | Use current standing even when viewing an earlier session. Warn when Privacy or Photo consent is missing or declined. Keep missing and declined media consent distinguishable. |
 | First Aid, Discount Card and DofE period icons | Check all relevant items in the configured State on the session date. Include both boundary days. An unknown Start imposes no lower bound. A pending renewal must not hide a still-valid item. |
 
 See [worked examples](records/examples.md) for renewals, date boundaries and changes of answer.

@@ -25,19 +25,21 @@ Suppose Tracker already holds the 8 May Decline on 101 when the 1 January bookin
 
 ## Charity Membership
 
-Bea leaves in December and rejoins in February. Each row shows the result after that decision.
+Bea accepts the responsibilities on the form on 5 December. DTV confirms admission on 7 December. The two actions have different dates. Each row shows the same item after the event until Bea starts a new application.
 
-| Date | Record ID | State | Member icon |
-| --- | --- | --- | --- |
-| 3 Dec | 201 | Invite | No |
-| 5 Dec | 201 | Accept | Yes |
-| 12 Dec | 201 | Remove | No |
-| 1 Feb | 202 | Invite | No |
-| 4 Feb | 202 | Accept | Yes |
+| Date | Record ID | State | Start | End |
+| --- | --- | --- | --- | --- |
+| 3 Dec | 201 | Invite | — | — |
+| 5 Dec | 201 | Accept | — | — |
+| 7 Dec | 201 | Approve | 7 Dec | — |
+| 12 Dec | 201 | End | 7 Dec | 12 Dec |
+| 1 Feb | 202 | Invite | — | — |
+| 4 Feb | 202 | Accept | — | — |
+| 6 Feb | 202 | Approve | 6 Feb | — |
 
-Record 201 remains Remove dated 12 December. Record 202 shows Accept dated 4 February. Start and End stay blank on both. If Bea rejoins without an invitation, create 202 directly with Accept.
+Bea sent notice of resignation to the trustees on 12 December. Record 201 preserves the first period. Bea was a member on 10 December, outside membership on 15 December and a member again on 7 February. For an ordinary written resolution first circulated on 5 February, later approval on 6 February does not qualify Bea for that resolution.
 
-If staff correct the February acceptance Date, keep 202 and append the corrected State and Date. Correcting a typo in Notes alone keeps Date unchanged and adds no Decision.
+If Bea declines an invitation, record Decline. If the trustees refuse an application, record Refuse and follow the [constitutional procedure](../records.md#charity-membership) outside Tracker. Neither outcome establishes a membership period. A fall in hours alone never changes Approve to End.
 
 ## First Aid
 

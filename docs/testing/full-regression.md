@@ -244,7 +244,8 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 - [ ] Add a renewed card or certificate. Verify both IDs remain available, the Profile shows the latest item and session icons respect each period. Check the [worked examples](../features/records/examples.md).
 - [ ] Select individual items for Records CSV. Verify Date, Start, End, Subtype and multiline Notes. Check the Tools summary separately.
 - [ ] Add an item and change its State. Check both Decisions point to the same Record ID with the resulting State, Date and Source Tracker. Correct only Notes, Subtype or period dates. Expect no additional Decision and no change to Date.
-- [ ] Remove and readmit a Charity Member. Keep the original Record at Remove. Check that the fresh invitation and acceptance share a new ID and only Accept restores the icon. Check direct rejoining without an invitation and ensure Bulk never overwrites the earlier removal.
+- [ ] Follow the [membership example](../features/records/examples.md#charity-membership). Accept alone never grants membership. Approve sets Start and End preserves Start. Verify dates before admission, within each period and between periods after rejoining. Bulk must preserve the original ID and dates when creating a new period.
+- [ ] Test Decline and Refuse separately. Check that hours, outstanding appeals and proposed removal never change membership automatically. Flag uncertain dates for review.
 - [ ] Verify a First Aid certificate with a Date different from its issue and expiry dates. Passing expiry changes the display without a Decision.
 - [ ] Confirm twice on the same day. Both genuine submissions have separate audit references. Cancelling or saving an unchanged correction adds nothing.
 - [ ] Edit Record shows Notes; a saved note shows again on reopening Edit, and clearing it saves empty
@@ -708,7 +709,7 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 - [ ] If the Term Store lookup fails, check Preview logs for a single diagnostic with the operation, status, Graph error code, safe message and request ID when available. Check that the API response stays generic and that no request configuration, credentials, headers or signed links appear in the log.
 
 ### L5. SVG badge icons
-- [ ] Member: green medal — shown for charity members
+- [ ] Member badge appears on current member Profiles only. Verify absence on Session and Entry views, including recent and past entries.
 - [ ] Card: green receipt (Accepted) / orange (Invited)
 - [ ] Group: green people — shown for group/company profiles
 - [ ] Tooltips on hover
