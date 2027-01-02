@@ -174,7 +174,7 @@ The `Stats` JSON field caches values derived from the Entries and Records lists 
 - **hoursByFY**: dictionary of hours per financial year (e.g. `{ "FY2025": 120.0, "FY2026": 45.5 }`)
 - **sessionsByFY**: dictionary of session count per financial year
 - **sessionIds**: ordered list of session IDs the volunteer has attended; `sessionIds[0]` is their first-ever session (used to derive `isNew`)
-- **isMember** reports membership today from [approved periods](features/records.md#charity-membership). Accept alone records an application.
+- **isMember** reports membership today from [approved periods](features/records.md#charity-membership). Apply records an application only.
 - **cardStatus**: discount card status — "Accepted", "Invited", or null
 - **isFirstAider**: true if the profile holds a valid (non-expired) First Aid Certificate record
 - **noPhoto** is true when the current Photo Consent answer is missing or declined.
@@ -274,7 +274,7 @@ Tracker resolves `Lists/States` at startup. Maintain one definition per **Record
 
 | Internal name | SharePoint type | Meaning |
 | --- | --- | --- |
-| Title | Single line of text | Readable lookup label, for example Charity Membership Approve |
+| Title | Single line of text | Readable lookup label, for example Charity Membership Admit |
 | RecordType | Choice | Type shared with the Record Type definitions |
 | Name | Single line of text | Saved State name offered in the selector, for example Accept |
 | Config | Multiple lines of text | Plain JSON text with append changes off. Contains display variants and an optional entry icon rule |

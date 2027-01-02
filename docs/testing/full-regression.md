@@ -244,8 +244,8 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 - [ ] Add a renewed card or certificate. Verify both IDs remain available, the Profile shows the latest item and session icons respect each period. Check the [worked examples](../features/records/examples.md).
 - [ ] Select individual items for Records CSV. Verify Date, Start, End, Subtype and multiline Notes. Check the Tools summary separately.
 - [ ] Add an item and change its State. Check both Decisions point to the same Record ID with the resulting State, Date and Source Tracker. Correct only Notes, Subtype or period dates. Expect no additional Decision and no change to Date.
-- [ ] Follow the [membership example](../features/records/examples.md#charity-membership). Accept alone never grants membership. Approve sets Start and End preserves Start. Verify dates before admission, within each period and between periods after rejoining. Bulk must preserve the original ID and dates when creating a new period.
-- [ ] Test Decline and Refuse separately. Check that hours, outstanding appeals and proposed removal never change membership automatically. Flag uncertain dates for review.
+- [ ] Follow the [membership example](../features/records/examples.md#charity-membership). Apply alone never grants membership. Admit sets Start and End preserves Start. Verify dates before admission, within each period and between periods after rejoining. Bulk must preserve the original ID and dates when creating a new period.
+- [ ] Test Decline and Refuse separately. An applicant remains refused while appealing. A member remains admitted during proposed removal. Neither process changes the dates while pending. Hours alone cannot change membership. Flag uncertain dates for review.
 - [ ] Verify a First Aid certificate with a Date different from its issue and expiry dates. Passing expiry changes the display without a Decision.
 - [ ] Confirm twice on the same day. Both genuine submissions have separate audit references. Cancelling or saving an unchanged correction adds nothing.
 - [ ] Edit Record shows Notes; a saved note shows again on reopening Edit, and clearing it saves empty
