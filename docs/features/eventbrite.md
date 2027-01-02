@@ -41,18 +41,19 @@ Triggered by Azure Logic App via:
 The nightly update runs these steps before refreshing stats, exporting the backup and warming the cache.
 
 1. **sync-sessions** — finds Eventbrite events by `EventbriteSeriesID` and creates missing Sessions.
-2. **sync-attendees** — fetches attendees for Eventbrite-linked Sessions (today or future), matches them to Profiles, and creates missing Entries. Uses the shared `syncAttendeesForSession()` function. Also processes cancellations: sets `Cancelled` to the sync run timestamp on any Entry whose `EventbriteAttendeeID` matches a cancelled attendee, but only if `Cancelled` is not already set (preserving any earlier manual cancellation date). The Eventbrite API does not expose a cancellation date on the attendee object, so the sync timestamp is used.
-3. **sync-consent** — fetch bookings again for the same period. Collect the answers across sessions, then apply them oldest first by booking timestamp. Resolve a unique linked Profile or find or create one when the Entry is missing. Skip ambiguous links. This step never creates Entries. See [consent and replay rules](records.md#eventbrite-submissions).
+2. **sync-attendees** — fetch attendees for today's and future linked sessions. For each booking resolve the Profile, ensure the Entry exists and process both consent answers. A matched Entry saves repeating the Entry write. Always check its answers under the [Eventbrite replay rules](records.md#eventbrite-submissions). Stamp a cancellation once using sync time when the original cancellation time is unavailable. Cancellation alone says nothing about consent.
+
+One booking is the unit of work. SharePoint writes can fail independently. On retry, reuse existing links and fill missing work. Keep a successful Privacy answer if Photo fails. A missing audit entry must never cause a newer withdrawal to be overwritten.
 
 Eventbrite HTTP calls retry twice on 429, 502, and 503 (1s then 2s). A gateway HTML page is not passed through as the UI error.
 
-Tools offers Refresh Events, Fetch New Attendees and Sync Consent separately. Run All performs the three in that order. Only Sync Consent writes consent.
+Tools offers Refresh Events and Fetch New Attendees. Run All performs them in that order. Consent travels with each attendee booking.
 
 ## Per-Session Refresh
 
 `POST /api/sessions/:group/:date/refresh`
 
-Manual trigger from the session detail page. Syncs regulars and Eventbrite attendees for a single session using the same `syncAttendeesForSession()` function. Checks configuration and leaves consent unchanged.
+Manual trigger from the session detail page. Syncs regulars and Eventbrite attendees for a single session using the same `syncAttendeesForSession()` function. Checks configuration and processes consent using the same booking rules as the nightly run.
 
 ## Historic Backfill
 

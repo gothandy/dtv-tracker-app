@@ -285,23 +285,23 @@ The [reference definitions](features/records/states.json) show Config as an obje
 
 ## 6c. Decisions List
 
-**Audit only.** Tracker appends an entry to `Lists/Decisions` for each initial decision, reconfirmation, State change or correction to State or Date. An edit confined to Start, End, Subtype or Notes adds no Decision. Staff investigate directly in SharePoint. Tracker derives the item's facts from [Records and States](features/records.md#decisions-and-audit) alone. It never uses Decisions to determine what to display, save or import.
+**Audit only.** Tracker appends an entry to `Lists/Decisions` for each initial decision, reconfirmation, State change or correction to State or Date. An edit confined to Start, End, Subtype or Notes adds no Decision. Staff investigate directly in SharePoint. Tracker derives the item's facts from [Records and States](features/records.md#decisions-and-audit) alone. Only Eventbrite checks for an existing audit entry. This check never controls a Record update.
 
 | Field | SharePoint type | Meaning |
 | --- | --- | --- |
-| Title | Built-in single line of text | Indexed with unique values enforced. Tracker assigns a fresh reference for each entry and reuses it only for an audit retry. Optional for direct entry |
+| Title | Built-in single line of text | Indexed with unique values enforced. Tracker assigns a fresh reference per decision and reuses it for retries. Eventbrite requires the same reference for repeated imports of the same [audit key](features/records.md#eventbrite-submissions). Optional for direct entry |
 | Record | Single lookup to Records → ID | Required. The item to which this decision applies |
-| State | Single lookup to States → Title | Required. The Record's State after this save |
-| Date | Date and Time | Required. The Record's decision Date after this save, which may precede SharePoint Created |
+| State | Single lookup to States → Title | Required. State at the time of this decision, which may differ from the current Record |
+| Date | Date and Time | Required. Original decision timestamp, including for late Eventbrite evidence |
 | Source | Single line of text | `Tracker` for changes made in Tracker, including corrections. `Eventbrite` for Eventbrite answers. Direct SharePoint entries can leave this blank |
 
-The linked consent Record identifies the terms version. This schema does not preserve the address of each response. SharePoint supplies Created and Created By automatically. Neither identifies the submission source. Keep Eventbrite retry information outside this list.
+The linked consent Record identifies the terms version. This schema does not preserve the address of each response. SharePoint supplies Created and Created By automatically. Neither identifies the submission source. Check Record, State, Date and Source together for Eventbrite duplicates.
 
 ### Checking and recovering an audit write
 
 From the configured Tracker installation, run `node dist/backend/services/retry-decision.js --check` to verify the column definitions and lookup targets without reading audit entries. Tracker discovers list addresses at startup. Restart it if the list was created after startup.
 
-If the audit write fails or times out, Tracker keeps the saved Record. Look for `[Decisions] Retry:` in the server log. Copy the JSON after that label unchanged, including the site and Title. In the same environment run `node dist/backend/services/retry-decision.js '<JSON>'` with that object as one argument. This submits only the original audit entry. Never resubmit the form or rerun an import to repair an audit gap.
+If the audit write fails or times out, Tracker keeps the saved Record. Look for `[Decisions] Retry:` in the server log. Copy the JSON after that label unchanged, including the site and Title. In the same environment run `node dist/backend/services/retry-decision.js '<JSON>'` with that object as one argument. This submits only the original audit entry. Do not resubmit a Tracker form. Eventbrite can also fill an audit gap on replay once the duplicate check is implemented.
 
 If SharePoint reports a duplicate Title, check the matching entry directly in SharePoint. A lost response can leave a successful write unconfirmed. Keep the original reference to prevent duplicates.
 

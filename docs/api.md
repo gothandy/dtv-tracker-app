@@ -54,7 +54,7 @@ Self-service users get the **Public** GET allowlist plus their own profile (`/pr
 | `/api/sessions/:group/:date` | DELETE | Admin | Delete session |
 | `/api/sessions/:group/:date/entries` | POST | SS (own) / Check In+ | Register a volunteer for a session |
 | `/api/sessions/:group/:date/add-regulars` | POST | Admin | Bulk add regulars as entries |
-| `/api/sessions/:group/:date/refresh` | POST | Check In+ | Refresh session entries and check Eventbrite configuration. Consent runs separately. |
+| `/api/sessions/:group/:date/refresh` | POST | Check In+ | Refresh session entries and check Eventbrite configuration. Process consent using the shared booking rules. |
 | `/api/sessions/:group/:date/stats` | POST | Check In+ | Recompute and save stats for a single session |
 | `/api/sessions/:group/:date/unchecked-entries` | DELETE | Check In+ | Remove all unchecked entries from a session |
 
@@ -143,14 +143,15 @@ GET endpoints are public, but `name` and `webUrl` fields (which contain the uplo
 
 ## Eventbrite Sync
 
+The booking behaviour below is the [agreed design](features/eventbrite.md#nightly-sync). Check [#331](https://github.com/gothandy/dtv-tracker-app/pull/331) for implementation status before testing a deployed build.
+
 All write endpoints also accept `X-Api-Key` authentication for the scheduled Azure Logic App sync.
 
 | Endpoint | Method | Access | Description |
 |---|---|---|---|
 | `/api/eventbrite/nightly-update` | POST | Admin / API key | Full nightly run: sync, stats refresh, backup, cache warmup |
 | `/api/eventbrite/sync-sessions` | POST | Admin / API key | Sync Eventbrite events → sessions |
-| `/api/eventbrite/sync-attendees` | POST | Admin / API key | Match Eventbrite attendees to profiles and entries for today and future sessions. |
-| `/api/eventbrite/sync-consent` | POST | Admin / API key | Fetch bookings independently for the same period. Apply consent in booking order across sessions using existing entry links or finding or creating a Profile when there is no entry. |
+| `/api/eventbrite/sync-attendees` | POST | Admin / API key | Process each booking with its Profile, Entry and consent answers for today and future sessions. |
 | `/api/eventbrite/unmatched-events` | GET | Trusted | Live Eventbrite events not linked to a session (and not in a series linked to a group): `eventId`, `name`, `date`, `time`, `length`, `summary`, `seriesId` (set for events with several dates). Used by the Admin page and *Add from Eventbrite* |
 | `/api/eventbrite/event-config-check` | GET | Trusted | Check event config (child ticket, consent questions) |
 
