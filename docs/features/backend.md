@@ -10,7 +10,7 @@ Full create/read/update/delete for all entities via TypeScript API routes:
 - **Profiles** — volunteer records; `Email` comma-separated for multi-address matching
 - **[Records](records.md)** hold individual items and their latest decision for each Profile.
 - **States** supply each Record's Type, saved State name and display rules.
-- **Decisions** preserve the audit for staff in SharePoint. Runtime views and imports use Records and States alone.
+- **Decisions** preserve the audit for staff in SharePoint. Eventbrite alone checks for existing audit evidence. Current standing always comes from Records and States.
 - **Regulars** — profile↔group regular assignments
 
 ## Volunteer Tracking
@@ -26,9 +26,8 @@ Full create/read/update/delete for all entities via TypeScript API routes:
 Sync routes in [routes/eventbrite.ts](../../backend/routes/eventbrite.ts):
 
 - **Session sync**: matches Eventbrite events to groups by `EventbriteSeriesID`; creates missing sessions
-- **Attendee sync** matches Profiles and creates Entries. Profile stats flag possible duplicates.
-- **[Consent sync](eventbrite.md#nightly-sync)** fetches bookings independently and applies answers across sessions in booking order.
-- **Nightly update** (`POST /api/eventbrite/nightly-update`): full run — session sync → attendee sync → consent sync → stats refresh → backup export → cache warmup; returns human-readable summary for email notification
+- **[Attendee sync](eventbrite.md#nightly-sync)** resolves the Profile and Entry and processes consent for each booking. Profile stats flag possible duplicates.
+- **Nightly update** (`POST /api/eventbrite/nightly-update`): full run — session sync → attendee sync including consent → stats refresh → backup export → cache warmup; returns human-readable summary for email notification
 - **Azure Logic App** triggers nightly update daily at 05:30 UTC via `X-Api-Key` auth
 
 ## Session Taxonomy

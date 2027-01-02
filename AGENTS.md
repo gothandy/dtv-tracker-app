@@ -197,8 +197,7 @@ A volunteer is a **member** when their current Charity Membership Record has Sta
 - Sync endpoints ([backend/routes/eventbrite.ts](backend/routes/eventbrite.ts)):
   - `POST /api/eventbrite/nightly-update` — full nightly run
   - `POST /api/eventbrite/sync-sessions` — matches events to groups by SeriesID, creates missing sessions
-  - `POST /api/eventbrite/sync-attendees` — matches Profiles and creates Entries
-  - `POST /api/eventbrite/sync-consent` — applies consent separately across sessions in booking order
+  - `POST /api/eventbrite/sync-attendees` — matches Profiles, creates Entries and processes consent per booking. Only Eventbrite checks Decisions for duplicate audit entries.
 
 ### Scheduled Sync
 

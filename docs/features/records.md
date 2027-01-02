@@ -2,7 +2,7 @@
 
 **Agreed design.** Start here when changing Tracker or interpreting its SharePoint data. A Record represents one item belonging to one Profile. An item can change State several times while keeping its SharePoint ID. A new certificate, pass or award is a new item.
 
-**The Record is the source of truth for the item. Decisions is for audit only.** Tracker reads the facts from the Record and interprets its State using States. It never derives information from Decisions, even if the audit trail is missing, incomplete or inconsistent with the Record.
+**The Record is the source of truth for the item. Decisions is for audit only.** Tracker reads the facts from the Record and interprets its State using States. Only the [Eventbrite importer](#eventbrite-submissions) checks Decisions, solely to avoid duplicating audit evidence. An incomplete audit cannot change current standing.
 
 ## Design principles
 
@@ -115,24 +115,32 @@ A submission address is evidence of how someone responded. It does not identify 
 
 All Eventbrite bookings so far used v1.0. Keep that version attached to historic submissions if the wording changes later.
 
-Run Sync Consent independently from Tools, or after Refresh Events and Fetch New Attendees in Run All and the nightly update. Fetch bookings again for today and future sessions. Use the existing Entry’s Profile when a single attendee ID matches in that session. If there is no Entry, use the same Profile matching and creation rules as Fetch New Attendees. Sync Consent never creates Entries. Count and skip conflicting links and submissions without usable contact or booking details. Process the combined submissions oldest first by booking timestamp, regardless of session date. Refreshing one session updates entries and checks configuration. It leaves consent to Sync Consent.
+Process each attendee booking once per run. Resolve the Profile and Entry, then handle Privacy and Photo independently, including for an existing Entry. Use the attendee email and original booking timestamp (`attendee.created`). An absent answer is no decision. Flag unrecognised answers, ambiguous links and missing evidence. Never infer a withdrawal or substitute the import time.
 
-Apply the same consent rules as the Tracker form, independently for Privacy and Photo. Compare the original booking timestamp (`attendee.created`) with the current Record's Date. With no Record, create one. Otherwise process only a strictly later timestamp. Skip equal or older submissions, even when an answer differs. No extra Eventbrite reference is stored for consent. Entry matching still uses the attendee ID.
+Compare the booking instant with Date on the matching Profile, consent Type and terms version. Display UK calendar days, but keep the full instant for comparison. The order in which sessions arrive must not determine the outcome.
 
-Use the attendee email and the submitted time. Skip submissions missing either piece of evidence. Never substitute the import time. Preserve the instant in Date and in the audit entry. Display the UK calendar day. A second booking later the same day can reconfirm or withdraw consent. An exact timestamp tie cannot establish a newer decision. Historical imports do not reconstruct every past decision.
+| Booking | Record | Eventbrite Decision |
+| --- | --- | --- |
+| First answer for this item | Create it | Add once |
+| Strictly later | Save the answer and Date on the same ID | Add once, including reconfirmation |
+| Equal or earlier | Leave every field untouched | Add only if missing, using the submitted answer and original timestamp |
+
+**Eventbrite alone checks for an existing Decision** by Record ID, State lookup ID, decision timestamp and Source `Eventbrite`. Compare equivalent timestamps as the same instant. A Tracker entry cannot stand in for an Eventbrite answer. Two identical Eventbrite answers for that item at the exact same instant are indistinguishable. Different answers at the same instant are distinct evidence, but neither proves it is newer. Flag the conflict for review and retain the existing Record.
+
+Check this key on every retry, including after a failed audit write. Protect concurrent inserts using a stable unique reference for the same key. If the audit check fails, report an unconfirmed write for retry. Never treat a failed read as proof of absence. No booking ID is needed on Records or Decisions. The attendee ID still links the booking to an Entry.
 
 ## Decisions and audit
 
-**Tracker writes to Decisions for audit only.** Authorised staff inspect it directly in SharePoint. Tracker never reads it to reconstruct Records, select an item, validate a change, calculate consent or eligibility, populate a view or export, or decide whether to apply an import. The same Records and States must produce the same behaviour with an empty audit list.
+**Tracker writes to Decisions for audit only.** Authorised staff inspect it directly in SharePoint. Tracker uses Records and States alone for current permission, eligibility, views, exports and the decision to update a Record. The [Eventbrite duplicate check](#eventbrite-submissions) affects only whether to append audit evidence.
 
 | Action in Tracker | Append a Decision? |
 | --- | --- |
 | Create an item with its initial State, including verification of a First Aid certificate | Yes |
 | Change State, reconfirm or correct the saved State or decision Date | Yes. Preserve earlier audit entries. |
 | Correct only Start, End, Subtype or Notes | No. These are item details. |
-| Transfer the item to another Profile, cancel, save unchanged details, replay a submission or pass an expiry date | No |
+| Transfer the item to another Profile, cancel, save unchanged details, replay a fully recorded submission or pass an expiry date | No |
 
-Copy the Record ID, resulting State and decision Date. A change to Start or End that accompanies a genuine decision is saved on the Record. Only the decision is logged. SharePoint Created tells staff when the entry was written. **Source** identifies the origin. Use `Tracker` for staff decisions, Bulk Add and the Tracker form, and `Eventbrite` for Eventbrite answers. Direct SharePoint entries may leave Source blank. See the [Decisions columns](../sharepoint-schema.md#6c-decisions-list).
+For ordinary Tracker writes, copy the Record ID, resulting State and decision Date. An older Eventbrite submission records its own State and Date even if the Record now says something different. A change to Start or End that accompanies a genuine decision is saved on the Record. Only the decision is logged. SharePoint Created tells staff when the entry was written. **Source** identifies the origin. Use `Tracker` for staff decisions, Bulk Add and the Tracker form, and `Eventbrite` for Eventbrite answers. Direct SharePoint entries may leave Source blank. See the [Decisions columns](../sharepoint-schema.md#6c-decisions-list).
 
 The audit cannot reconstruct every version of an item. A correction to the decision Date and a fresh confirmation can both produce consecutive entries with the same State. Source alone cannot distinguish them. When transferring duplicate Profiles, preserve the original Record IDs and audit links. Moving an item supplies no evidence of a new answer. Review overlapping items rather than combining their dates.
 

@@ -19,6 +19,10 @@ On 8 May the media warning applies immediately, including on earlier sessions. O
 
 If Alex's first answer had been Decline, create 101 with Decline and the response Date. A later acceptance of those terms updates 101. Never manufacture an acceptance or withdrawal date from a missing answer.
 
+### Eventbrite arriving out of order
+
+Suppose Tracker already holds the 8 May Decline on 101 when the 1 January booking first arrives. Keep Decline and 8 May on 101. Append Accept, 1 January at the original booking time, Source Eventbrite, linked to 101. Fetching the ticket again adds nothing. An Accept from Tracker at that same instant would have a different Source and would remain separate. If only the audit write failed on 10 May, the retry fills that gap without changing the Record again.
+
 ## Charity Membership
 
 Bea's Record 201 moves from Invite on 3 December to Accept on 5 December and Remove on 12 December. In February Bea rejoins. Staff can record Accept directly on 201. All four decisions refer to 201. Only Accept shows the member icon.

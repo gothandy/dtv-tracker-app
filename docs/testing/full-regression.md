@@ -370,7 +370,7 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 ### H25. Eventbrite sync — attendees
 - [ ] Admin → "Fetch New Attendees"
 - [ ] `POST /api/eventbrite/sync-attendees`
-- [ ] Check the counts of sessions, new profiles, new entries and cancellations. New entries have EventbriteAttendeeID set. Neither Fetch New Attendees nor Session Refresh writes consent.
+- [ ] Check the counts of sessions, new profiles, new entries and cancellations. New entries have EventbriteAttendeeID set. Both Fetch New Attendees and Session Refresh check consent even for existing Entries.
 - [ ] Newly synced entry shows Eventbrite icon on session detail (driven by `EventbriteAttendeeID`, not Notes tag)
 - [ ] Two attendees with same name but different emails → two separate profiles created; profile-level "Possible Duplicate" warning badge appears on entry cards (no `#Duplicate` Notes tag)
 - [ ] Attendee name AND email both match an existing profile → same profile reused (email checked against all profile emails, not just the first)
@@ -382,11 +382,10 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 - [ ] Triggering sync while one is already running returns 409 "Sync already in progress" (second request rejected immediately)
 
 ### H25b. Eventbrite consent
-- [ ] Run Sync Consent independently. Check the counts for sessions, new Profiles, created and updated Records and unmatched bookings. No Entries are created.
-- [ ] Check a missing Entry uses the Profile matcher. Conflicting links are skipped. The attendee address supplies the evidence.
-- [ ] Give two sessions bookings in reverse time order. Verify Privacy and Photo separately, including two answers on one day. Only newer answers advance Date. Replaying adds no Records or Decisions.
-- [ ] Check an unrecognised answer cannot manufacture a withdrawal. Verify stored Profile warnings after standalone Sync Consent and Run All.
-- [ ] Check Run All and the nightly update perform event, attendee and consent sync in that order.
+- [ ] Process an existing Entry with a missing consent answer. Check Privacy and Photo independently. Retry after a partial failure without duplicating the Profile, Entry or successful answer.
+- [ ] Import an older acceptance after a newer withdrawal. Preserve the withdrawal and append only the missing historical Decision. Repeat through Session Refresh, Tools and nightly sync in different orders.
+- [ ] Exercise an equal timestamp, different Source, different State, two times on one day and concurrent retries. Verify the [Eventbrite audit key](../features/records.md#eventbrite-submissions). An unavailable audit lookup must be reported.
+- [ ] Confirm an unrecognised answer cannot manufacture a withdrawal. Check Profile warnings after each route.
 
 ### H26. Nightly update (scheduled)
 - [ ] `POST /api/eventbrite/nightly-update` with `X-Api-Key` header
