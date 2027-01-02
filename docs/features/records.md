@@ -29,13 +29,15 @@ A certificate that expires on 31 March still has the saved State **Valid** on 1 
 | --- | --- | --- |
 | Privacy Consent, Photo Consent | [Every answer](#consent) for that Profile, Type and terms version, including withdrawal and later reacceptance | First response for that Type or a response to a new terms version |
 | Newsletter Consent, Facebook Group | Invitation and response for that Profile and Type | First item for that Type |
-| Charity Membership | Invitation, acceptance, decline, removal and rejoining | First membership for the Profile |
+| Charity Membership | Invitation, response and removal within one membership process | First application or a fresh process after decline or removal, including rejoining |
 | First Aid Certificate | Staff verification and corrections to that certificate | A different or renewed certificate |
 | Discount Card, Parking Permit | Invitation, acceptance and issue for one cycle | The next card or permit, even if the previous one is still valid |
 | Bike Park Wales | Offer, response and redemption of this pass | Another pass |
 | DofE | Request, approval, completion and assessor report for this award | Another award, for example Silver after Bronze |
 
 **Add** creates an item. **Edit** saves the selected item in place. A correction fixes the saved facts. A State change records what happened to that item. Both retain its ID. Staff can choose any State configured for the Type, including when entering an outcome directly. There is no required sequence or Previous field. Confirm a State change before saving. Cancel leaves the item untouched.
+
+**Charity Membership.** Keep the invitation, response and any later removal together. When someone rejoins, leave the earlier outcome intact and add a new Record, starting with Invite or directly with Accept. Correcting an erroneous removal still targets the original ID. Only the latest membership Record determines current standing. Its Date is the date of that decision. When the current State is Accept, Date gives the start of that membership provided the acceptance has not been reconfirmed. Once removed, Date records removal. Earlier decisions can be inspected in SharePoint.
 
 ## How to read a row
 
@@ -59,7 +61,7 @@ These are the 31 saved States. Each row lists choices, with no required order. A
 | Photo Consent | Accept, Decline | Unused |
 | Newsletter Consent | Invite, Accept, Decline | Unused |
 | Facebook Group | Invite, Accept, Decline | Unused |
-| Charity Membership | Invite, Accept, Decline, Remove | Unused. Accept establishes membership, including on rejoining. |
+| Charity Membership | Invite, Accept, Decline, Remove | Unused. Accept establishes membership. Rejoining starts a new Record. |
 | First Aid Certificate | Valid | Issued if known, expires. Date is when staff checked the certificate. |
 | Discount Card | Invite, Accept, Decline, Valid | Card validity. Accept can precede issue. |
 | Parking Permit | Invite, Accept, Decline, Valid | Permit validity. Accept can precede issue. |

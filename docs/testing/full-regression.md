@@ -244,7 +244,8 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 - [ ] Add a renewed card or certificate. Verify both IDs remain available, the Profile shows the latest item and session icons respect each period. Check the [worked examples](../features/records/examples.md).
 - [ ] Select individual items for Records CSV. Verify Date, Start, End, Subtype and multiline Notes. Check the Tools summary separately.
 - [ ] Add an item and change its State. Check both Decisions point to the same Record ID with the resulting State, Date and Source Tracker. Correct only Notes, Subtype or period dates. Expect no additional Decision and no change to Date.
-- [ ] Remove and readmit a Charity Member. Verify the original ID, latest State and membership icon. Verify a First Aid certificate with a Date different from its issue and expiry dates. Passing expiry changes the display without a Decision.
+- [ ] Remove and readmit a Charity Member. Keep the original Record at Remove. Check that the fresh invitation and acceptance share a new ID and only Accept restores the icon. Check direct rejoining without an invitation and ensure Bulk never overwrites the earlier removal.
+- [ ] Verify a First Aid certificate with a Date different from its issue and expiry dates. Passing expiry changes the display without a Decision.
 - [ ] Confirm twice on the same day. Both genuine submissions have separate audit references. Cancelling or saving an unchanged correction adds nothing.
 - [ ] Edit Record shows Notes; a saved note shows again on reopening Edit, and clearing it saves empty
 
