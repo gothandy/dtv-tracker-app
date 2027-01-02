@@ -1,0 +1,5 @@
+{
+  "name": "Charity Membership",
+  "start": { "states": ["Admit", "End"], "requiredFor": ["Admit"] },
+  "end": { "states": ["End"], "required": true }
+}

@@ -66,6 +66,7 @@ A volunteer hours tracking and registration system for managing volunteer crews,
 
 - **Plan first.** Before writing code, explore the relevant code and existing patterns, then write the PR plan: the tasks as a checklist and a plain-English **What to check** list for testing on preview. Get the maintainer's approval before starting. For trivial changes, still explain what you'll do and why before acting.
 - **Issues and milestones.** Work is tracked in [GitHub Issues](https://github.com/gothandy/dtv-tracker-app/issues), one milestone per roadmap priority. PRs reference the issues they close (`Closes #123`).
+- **Tidy as you touch.** When a change touches code that breaks a rule in this file (e.g. a component calling `useViewer()`), fix it in the same change. If the same problem runs wider than the files being touched, raise a `tech-debt` issue for a full refactor rather than widening the change.
 - **Tech debt is fixed in passing, not scheduled.** `tech-debt` issues have no milestone. When planning, search open `tech-debt` issues for the files and features being touched. Fold in fixes that are small and low-risk as an extra task and reference the issue; if a related fix is larger, name it in the plan and ask before including it.
 
 ### Documentation review after every task
@@ -118,7 +119,7 @@ All pages are Vue 3 SPA routes defined in [frontend/src/router/index.ts](fronten
 - Profiles listing with FY filter, sort, group filter, search, advanced filters (including warnings filter), bulk records, CSV download ([ProfileListPage.vue](frontend/src/pages/ProfileListPage.vue))
 - Profile detail with FY stats, FY bar chart, group hours, entries, records ([ProfileDetailPage.vue](frontend/src/pages/ProfileDetailPage.vue))
 - Entries page (admin-only): all entries with notes/adult filters, checkbox selection, edit modal ([EntriesPage.vue](frontend/src/pages/EntriesPage.vue))
-- Records page (`/records`, Admin, `viewRecords`; first cut of Records v2 #322 §5a): every Record with cascading Type, Status and FY filters (FY on the Record's Date: each FY, Rolling and Future, as on Sessions), a Profile filter set from the Profile page's *View All* (a chip, as on Entries), selection (no bulk actions yet), Share, and the Profile page's Edit Record with *View Profile* ([RecordsPage.vue](frontend/src/pages/RecordsPage.vue))
+- [Records](docs/features/records.md) is the design reference for item identity, State changes, date rules and the SharePoint-only Decisions audit. Read it before changing a Record writer or using an older issue as a requirement. The [Records page](frontend/src/pages/RecordsPage.vue) supports filters, selection, editing and CSV download for Admins.
 - Unified sign-in page: verification code (self-service) + Microsoft (trusted) ([LoginPage.vue](frontend/src/pages/LoginPage.vue))
 - Volunteer media upload page ([UploadPage.vue](frontend/src/pages/UploadPage.vue))
 - Consent collection page at `/profiles/:slug/consent` ([ConsentPage.vue](frontend/src/pages/ConsentPage.vue))
@@ -129,7 +130,7 @@ All pages are Vue 3 SPA routes defined in [frontend/src/router/index.ts](fronten
 
 ## Data Model
 
-The application uses 10 SharePoint lists on the Tracker site (`/sites/tracker`). Full schema: [docs/sharepoint-schema.md](docs/sharepoint-schema.md).
+The application uses 11 SharePoint lists on the Tracker site (`/sites/tracker`). Full schema: [docs/sharepoint-schema.md](docs/sharepoint-schema.md).
 
 ### Lists
 
@@ -144,7 +145,8 @@ The code finds each list by its address on the site, set in `SHAREPOINT_ADDRESSE
 | Profiles | `Lists/Profiles` | Volunteer profiles |
 | Regulars | `Lists/Regulars` | Profile↔group regulars |
 | Records | `Lists/Records` | Consents/governance |
-| States | `Lists/States` | Each Record Type's States (Records v2, #322); filled by the migration, read from PR 1 |
+| States | `Lists/States` | Record Type and State name with display and icon configuration |
+| Decisions | `Lists/Decisions` | Append-only audit of decisions for inspection in SharePoint |
 | Logins | `Lists/Logins` | Session token hashes |
 | Templates | `Lists/Templates` | Email templates (Handlebars), edited in SharePoint |
 
@@ -166,10 +168,10 @@ Profiles 1:N Records
 
 ### Membership Rules
 
-A volunteer becomes a **member** when they have a "Charity Membership" record with Status "Accepted" in the Records list. Groups cannot be members.
+Follow the [Charity Membership specification](docs/features/records.md#charity-membership). Apply records the volunteer’s application. Admit establishes a membership period. End records cessation. Hours alone cannot change membership.
 
-- **MEMBER badge**: based on Charity Membership record (`isMember` field on ProfileResponse)
-- **CARD badge**: discount card status — green if Accepted, orange if Invited (`cardStatus`)
+- **MEMBER badge** belongs on Profiles only. Determine membership from the effective periods. Keep Sessions and Entries free of membership badges.
+- **[Session and Entry indicators](docs/features/records.md#session-and-entry-indicators)** show No Photo, No Consent, First Aid and DofE from Records. Check benefits on the Profile.
 - **Hours bands**: the boundaries are always 0, 15 and 30, and each band includes its lower boundary (15h is 15h+, 30h is 30h+): 0h, more than 0 and under 15h, 15h up to under 30h, 30h+. Bands can be combined (e.g. 15h+). Defined once in [types/hours.ts](types/hours.ts) (`HOURS_FILTERS`, `hoursInView`); never write `> 15` or `> 30`.
 
 ---
@@ -195,7 +197,7 @@ A volunteer becomes a **member** when they have a "Charity Membership" record wi
 - Sync endpoints ([backend/routes/eventbrite.ts](backend/routes/eventbrite.ts)):
   - `POST /api/eventbrite/nightly-update` — full nightly run
   - `POST /api/eventbrite/sync-sessions` — matches events to groups by SeriesID, creates missing sessions
-  - `POST /api/eventbrite/sync-attendees` — creates profiles/entries/consent; `#Duplicate` tag on name clashes
+  - `POST /api/eventbrite/sync-attendees` — matches Profiles, creates Entries and processes consent per booking. Only Eventbrite checks Decisions for duplicate audit entries.
 
 ### Scheduled Sync
 

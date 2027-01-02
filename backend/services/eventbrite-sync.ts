@@ -7,11 +7,12 @@ import { entriesRepository } from './repositories/entries-repository';
 import { profilesRepository } from './repositories/profiles-repository';
 import { toMatchName, safeParseLookupId, parseEmails } from './data-layer';
 import type { EventbriteAttendee } from './eventbrite-client';
-import type { SharePointProfile, SharePointEntry } from '../../types/sharepoint';
+import type { SharePointProfile, SharePointEntry, SharePointRecord } from '../../types/sharepoint';
 import { SESSION_LOOKUP, PROFILE_LOOKUP, ENTRY_EVENTBRITE_ATTENDEE_ID, ENTRY_CANCELLED } from './field-names';
 import { computeAndSaveProfileStats } from './profile-stats';
-import { upsertRecord } from './record-writer';
-import type { RecordTypeName } from '../../types/record-types';
+import { isConsentEmail } from './consent';
+import { saveEventbriteConsent } from './record-writer';
+import type { ConsentType } from '../../types/record-form';
 
 /**
  * Returns the booking email for an attendee — the order contact email (whoever
@@ -177,21 +178,16 @@ export async function findOrCreateProfile(
   return { profile: newProfile, isNew: true, clash };
 }
 
-const CONSENT_MAP: Record<string, RecordTypeName> = {
+const CONSENT_MAP: Record<string, ConsentType> = {
   'Personal Data Consent': 'Privacy Consent',
   'Photo and Video Consent': 'Photo Consent'
 };
 
-/**
- * Upserts consent records for a profile from Eventbrite attendee answers.
- * Only writes to SharePoint if the status or date has changed.
- * Mutates `records` by pushing any newly-created record so subsequent
- * lookups within the same batch stay consistent.
- */
+/** Process each consent Type independently using the attendee's original booking time. */
 export async function upsertConsentRecords(
   profileId: number,
   attendee: EventbriteAttendee,
-  records: any[]
+  records: SharePointRecord[]
 ): Promise<{ created: number; updated: number }> {
   if (!attendee.answers) return { created: 0, updated: 0 };
 
@@ -199,14 +195,16 @@ export async function upsertConsentRecords(
   let updated = 0;
 
   for (const ans of attendee.answers) {
-    if (!ans.answer) continue; // skip attendees who registered before the form was added
+    if (!ans.answer?.trim()) continue; // skip attendees who registered before the form was added
     const type = CONSENT_MAP[ans.question] ?? null;
     if (!type) continue;
-    const status = ans.answer === 'accepted' ? 'Accepted' : 'Declined';
-    const date = attendee.created || new Date().toISOString();
-    // Only the Status is updated — date comparison is unreliable because
-    // SharePoint's date-only field strips the time component from attendee.created.
-    const result = await upsertRecord(records, { profileId, type, status, date }, 'statusIfChanged');
+    const state = ans.answer.trim() === 'accepted' ? 'Accept' : 'Decline';
+    const email = attendee.profile?.email?.trim();
+    if (!email || !isConsentEmail(email) || !attendee.created || !Number.isFinite(Date.parse(attendee.created))) {
+      console.warn('[Eventbrite] Skipped consent without an attendee email or booking timestamp.');
+      continue;
+    }
+    const result = await saveEventbriteConsent(records, { profileId, type, state, date: attendee.created, email });
     if (result === 'created') created++;
     else if (result === 'updated') updated++;
   }
@@ -214,11 +212,57 @@ export async function upsertConsentRecords(
   return { created, updated };
 }
 
+export interface ConsentSubmission {
+  profileId: number;
+  attendee: EventbriteAttendee;
+}
+
+/** Prefer a saved Entry link. For new bookings reuse the attendee matcher without creating Entries. */
+export async function matchConsentSubmissions(
+  attendees: EventbriteAttendee[], entries: SharePointEntry[], profiles: SharePointProfile[]
+) {
+  let newProfiles = 0;
+  const submissions: ConsentSubmission[] = [];
+  let unmatched = 0;
+  for (const attendee of attendees) {
+    if (!attendee.answers?.some(a => CONSENT_MAP[a.question] && a.answer?.trim())) continue;
+    const email = attendee.profile?.email?.trim();
+    if (!attendee.id || !email || !isConsentEmail(email) || !Number.isFinite(Date.parse(attendee.created))
+      || !/T.*(?:Z|[+-]\d\d:\d\d)$/i.test(attendee.created)) {
+      unmatched++;
+      continue;
+    }
+    const links = entries.filter(e => e.EventbriteAttendeeID === attendee.id);
+    const name = attendee.profile.name?.trim();
+    if (!links.length && name) {
+      const { profile, isNew } = await findOrCreateProfile(name, email, profiles, 'Consent');
+      if (isNew) newProfiles++;
+      submissions.push({ profileId: profile.ID, attendee });
+      continue;
+    }
+    const profileId = links.length === 1 ? safeParseLookupId(links[0][PROFILE_LOOKUP]) : undefined;
+    if (!profileId) unmatched++;
+    else submissions.push({ profileId, attendee });
+  }
+  return { submissions, unmatched, newProfiles };
+}
+
+/** Run once after matching all sessions. Dig dates do not determine booking order. */
+export async function applyConsentSubmissions(submissions: ConsentSubmission[], records: SharePointRecord[]) {
+  let newRecords = 0;
+  let updatedRecords = 0;
+  const timestamp = (item: ConsentSubmission) => Date.parse(item.attendee.created) || 0;
+  for (const { profileId, attendee } of [...submissions].sort((a, b) => timestamp(a) - timestamp(b))) {
+    const { created, updated } = await upsertConsentRecords(profileId, attendee, records);
+    newRecords += created;
+    updatedRecords += updated;
+  }
+  return { newRecords, updatedRecords };
+}
+
 export interface SyncAttendeesForSessionResult {
   newProfiles: number;
   newEntries: number;
-  newRecords: number;
-  updatedRecords: number;
   cancelledEntries: number;
 }
 
@@ -239,14 +283,11 @@ export async function syncAttendeesForSession(
   attendees: EventbriteAttendee[],
   sessionEntries: SharePointEntry[],
   profiles: SharePointProfile[],
-  records: any[],
   sessionDateMap: Map<number, string>,
   cancelledAttendees: EventbriteAttendee[] = []
 ): Promise<SyncAttendeesForSessionResult> {
   let newProfiles = 0;
   let newEntries = 0;
-  let newRecords = 0;
-  let updatedRecords = 0;
   let cancelledEntries = 0;
 
   // Index existing entries by EventbriteAttendeeID and by profile ID for fast lookup
@@ -267,16 +308,7 @@ export async function syncAttendeesForSession(
     const attendeeEmail = attendee.profile?.email;
     if (!attendeeName) continue;
 
-    // If we already have an entry for this exact attendee ID, only update consent
-    if (entryByAttendeeId.has(attendee.id)) {
-      const profileId = safeParseLookupId(entryByAttendeeId.get(attendee.id)![PROFILE_LOOKUP]);
-      if (profileId !== undefined) {
-        const { created, updated } = await upsertConsentRecords(profileId, attendee, records);
-        newRecords += created;
-        updatedRecords += updated;
-      }
-      continue;
-    }
+    if (entryByAttendeeId.has(attendee.id)) continue;
 
     const { profile, isNew } = await findOrCreateProfile(attendeeName, attendeeEmail, profiles, `Sync:${sessionId}`);
     if (isNew) newProfiles++;
@@ -305,10 +337,6 @@ export async function syncAttendeesForSession(
         existingEntry.EventbriteAttendeeID = attendee.id;
       }
     }
-
-    const { created, updated } = await upsertConsentRecords(profile.ID, attendee, records);
-    newRecords += created;
-    updatedRecords += updated;
   }
 
   // Cancellations — index entries by AttendeeID, set Cancelled timestamp if not already set
@@ -329,5 +357,5 @@ export async function syncAttendeesForSession(
     cancelledEntries++;
   }
 
-  return { newProfiles, newEntries, newRecords, updatedRecords, cancelledEntries };
+  return { newProfiles, newEntries, cancelledEntries };
 }

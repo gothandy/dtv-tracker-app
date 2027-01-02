@@ -32,8 +32,8 @@ describe('mapClientCredentialsAuthError', () => {
     expect(mapClientCredentialsAuthError(error)).toBe(ENTRA_SECRET_UPDATE_MESSAGE)
   })
 
-  it('maps a switched-off app (AADSTS7000112), naming the environment', () => {
-    vi.stubEnv('TRACKER_SHAREPOINT_SITE_URL', 'https://dtvolunteers.sharepoint.com/sites/tracker-preview')
+  it.each(['preview', 'preview2', 'preview3'])('names the Preview registration when %s is switched off', site => {
+    vi.stubEnv('TRACKER_SHAREPOINT_SITE_URL', 'https://dtvolunteers.sharepoint.com/sites/tracker-' + site)
     const error = {
       response: {
         data: {

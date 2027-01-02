@@ -270,8 +270,11 @@ async function onEditGroup(data: EditGroupPayload) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     })
-    if (!res.ok) throw new Error('Failed to save')
     const json = await res.json()
+    if (!res.ok || !json.success) {
+      actionsRef.value?.onEditError(json.error || 'Failed to save group')
+      return
+    }
     actionsRef.value?.onEditSuccess()
     if (json.data?.key && json.data.key !== currentKey) {
       router.push(groupPath(json.data.key))

@@ -54,7 +54,7 @@ Self-service users get the **Public** GET allowlist plus their own profile (`/pr
 | `/api/sessions/:group/:date` | DELETE | Admin | Delete session |
 | `/api/sessions/:group/:date/entries` | POST | SS (own) / Check In+ | Register a volunteer for a session |
 | `/api/sessions/:group/:date/add-regulars` | POST | Admin | Bulk add regulars as entries |
-| `/api/sessions/:group/:date/refresh` | POST | Check In+ | Refresh session entry data |
+| `/api/sessions/:group/:date/refresh` | POST | Check In+ | Refresh session entries and check Eventbrite configuration. Process consent using the shared booking rules. |
 | `/api/sessions/:group/:date/stats` | POST | Check In+ | Recompute and save stats for a single session |
 | `/api/sessions/:group/:date/unchecked-entries` | DELETE | Check In+ | Remove all unchecked entries from a session |
 
@@ -85,26 +85,32 @@ Volunteer profiles contain PII (name, email). Listing and export are restricted 
 | `/api/profiles` | POST | Check In+ | Create new profile |
 | `/api/profiles/export` | GET | Admin | Export profiles as CSV |
 | `/api/profiles/refresh-stats` | POST | Admin / API key | Bulk refresh pre-computed stats for all profiles |
-| `/api/profiles/records/options` | GET | Trusted | Available record types and statuses |
+| `/api/profiles/records/options` | GET | Trusted | Record Types and their configured States |
 | `/api/profiles/:slug` | GET | SS (own) / Trusted | Profile detail with entries and group hours |
 | `/api/profiles/:slug` | PATCH | Check In+ | Update profile |
 | `/api/profiles/:slug` | DELETE | Admin | Delete profile (only if no entries) |
 | `/api/profiles/:slug/regulars` | POST | Check In+ | Add as regular to group |
 | `/api/profiles/:slug/transfer` | POST | Admin | Transfer entries between profiles |
 | `/api/profiles/:id/records` | POST | Admin | Create consent/governance record |
-| `/api/profiles/:id/consent` | POST | SS (own) / Check In+ | Upsert privacy and photo consent records |
+| `/api/profiles/:id/consent` | POST | SS (own) / Check In+ | Submit Privacy and Photo consent answers |
 
 ## Records
 
-Consent and governance records are personal data. All write access is Admin-only.
+[Records](features/records.md) hold personal data. General Record editing is Admin-only. The consent form uses its own endpoint and permissions. Send `privacyConsent: true`, a boolean `photoConsent`, the selected Profile `email`, current `terms` and a UUID `submissionId`. Reuse the UUID only for a retry of that submission. See [consent](features/records.md#consent) for item identity and [audit rules](features/records.md#decisions-and-audit) for the distinction between decisions and metadata corrections.
 
 | Endpoint | Method | Access | Description |
 |---|---|---|---|
-| `/api/records/export` | GET | Admin | Export records as CSV |
+| `/api/records` | GET | Admin | Individual Records for the Records list |
+| `/api/profiles/:id/records` | POST | Admin | Add an item to a Profile |
+| `/api/records/export` | GET | Admin | Tools summary CSV by Profile and Type |
 | `/api/records/bulk` | POST | Admin | Bulk create or update records |
 | `/api/profiles/bulk-email` | POST | Admin | Send a Profile email template to the selected profiles: `{ profileIds, templateId, preview? }` |
 | `/api/records/:id` | PATCH | Admin | Update record |
 | `/api/records/:id` | DELETE | Admin | Delete record |
+
+Add creates a new item. PATCH targets the selected ID, including an older item. Pass `intent: "decision"` and a UK calendar `date` for a new decision, including a same-State confirmation. Pass `intent: "correction"` to fix saved facts, including an erroneous State. A correction retains the previous date unless supplied. For clients omitting intent, changing the State means a decision and editing other details means a correction.
+
+Bulk Add validates the entire selection before it starts writing. Each distinct Profile with no matching item requires a valid new Record. A single matching item receives the State and Date while keeping its details. For [Charity Membership](features/records/examples.md#charity-membership), a fresh application or rejoining is a new item. Preserve earlier periods. Apply records the application. Only Admit establishes membership. Multiple matching items require individual selection. Validation errors identify the Profile. SharePoint writes are separate operations, so a failure during persistence may leave earlier items saved.
 
 ## Regulars
 
@@ -137,13 +143,15 @@ GET endpoints are public, but `name` and `webUrl` fields (which contain the uplo
 
 ## Eventbrite Sync
 
+The booking behaviour below is the [agreed design](features/eventbrite.md#nightly-sync). Check [#331](https://github.com/gothandy/dtv-tracker-app/pull/331) for implementation status before testing a deployed build.
+
 All write endpoints also accept `X-Api-Key` authentication for the scheduled Azure Logic App sync.
 
 | Endpoint | Method | Access | Description |
 |---|---|---|---|
 | `/api/eventbrite/nightly-update` | POST | Admin / API key | Full nightly run: sync, stats refresh, backup, cache warmup |
 | `/api/eventbrite/sync-sessions` | POST | Admin / API key | Sync Eventbrite events → sessions |
-| `/api/eventbrite/sync-attendees` | POST | Admin / API key | Sync Eventbrite attendees → profiles/entries |
+| `/api/eventbrite/sync-attendees` | POST | Admin / API key | Process each booking with its Profile, Entry and consent answers for today and future sessions. |
 | `/api/eventbrite/unmatched-events` | GET | Trusted | Live Eventbrite events not linked to a session (and not in a series linked to a group): `eventId`, `name`, `date`, `time`, `length`, `summary`, `seriesId` (set for events with several dates). Used by the Admin page and *Add from Eventbrite* |
 | `/api/eventbrite/event-config-check` | GET | Trusted | Check event config (child ticket, consent questions) |
 
@@ -151,7 +159,7 @@ All write endpoints also accept `X-Api-Key` authentication for the scheduled Azu
 
 | Endpoint | Method | Access | Description |
 |---|---|---|---|
-| `/api/backup/export-all` | POST | Admin / API key | Export the lists (groups, projects, sessions, entries, profiles, regulars, records, templates) + taxonomy + schema to SharePoint Backups folder |
+| `/api/backup/export-all` | POST | Admin / API key | Export the lists (groups, projects, sessions, entries, profiles, regulars, records, states, templates) plus taxonomy and schema to SharePoint Backups. Excludes Decisions and Logins. |
 
 ## Projects
 

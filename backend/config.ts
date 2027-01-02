@@ -99,6 +99,7 @@ export const SHAREPOINT_ADDRESSES = {
     records: 'Lists/Records',
     /** Each Record Type's States (Records v2, #322). Must exist before the app starts. */
     states: 'Lists/States',
+    decisions: 'Lists/Decisions',
     logins: 'Lists/Logins',
     /** Email templates (types/email-template.ts). */
     templates: 'Lists/Templates',
@@ -133,6 +134,9 @@ const SHAREPOINT_SITES: Record<string, SharePointSite> = {
   // Copy of the live site, restored from Microsoft 365 Backup, for the preview slot and
   // local development. See scripts/preview-site-from-backup/README.md.
   'https://dtvolunteers.sharepoint.com/sites/tracker-preview': {
+    tagsTermSetId: '14c7dfc2-ee1e-4c30-80f3-0d9149045311',
+  },
+  'https://dtvolunteers.sharepoint.com/sites/tracker-preview2': {
     tagsTermSetId: '14c7dfc2-ee1e-4c30-80f3-0d9149045311',
   },
   'https://dtvolunteers.sharepoint.com/sites/tracker-preview3': {

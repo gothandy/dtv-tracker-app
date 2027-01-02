@@ -1,37 +1,33 @@
 <template>
   <button
     class="rch-chip"
-    :class="appliedStyle ? [`rch-chip--${appliedStyle}`, 'rch-chip--styled'] : ''"
+    :class="record.style ? [`rch-chip--${record.style}`, 'rch-chip--styled'] : ''"
     :disabled="disabled"
   >
-    {{ record.type }} · {{ record.status }}<template v-if="record.date"> · {{ formatDate(record.date) }}</template>
+    {{ record.type }} · {{ record.label }}<template v-if="shownDate"> · {{ shownDate }}</template><template v-if="detail"> · {{ detail }}</template>
   </button>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { todayStyle, type RecordStateStyle } from '../../utils/recordStateStyle'
+import { recordDateText, type RecordStateStyle } from '../../../../types/record-state'
 
 /**
- * One Record as a chip: "{Type} · {Status} · {Date}" (the Profile page's Records). Click to edit
- * unless disabled. Refined on /sandbox/record-chip.
+ * One Record as a chip: "{Type} · {label} · {Date}" (the Profile page's Records), in its State's
+ * style (#322 §3). Click to edit unless disabled. Refined on /sandbox/record-chip.
  */
 const props = defineProps<{
-  record: { type: string; status: string; date?: string }
+  record: { type: string; label: string; style?: RecordStateStyle; date?: string; displayDate?: string }
+  detail?: string
   disabled?: boolean
-  /** A State's style (Records v2 PR 2, #324), as on RecordListItem. */
-  stateStyle?: RecordStateStyle
 }>()
 
-const appliedStyle = computed<RecordStateStyle | undefined>(() => props.stateStyle ?? todayStyle(props.record.status))
-
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-}
+const shownDate = computed(() => recordDateText(props.record))
 </script>
 
 <style scoped>
 .rch-chip {
+  max-width: 100%; overflow-wrap: anywhere;
   display: inline-flex;
   align-items: center;
   padding: 0.2rem 0.6rem;

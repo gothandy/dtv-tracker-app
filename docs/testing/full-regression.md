@@ -154,6 +154,9 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 - [ ] Visual checkmark updates immediately
 
 ### H9a. Entry card icons
+- [ ] Check the [four Record indicators](../features/records.md#session-and-entry-indicators) in Session, Entry, recent and Profile history views. Show No Photo and No Consent independently and together, including on past sessions without a future booking. Check that staff can distinguish refusal from missing consent.
+- [ ] Verify certificate and DofE coverage before, on and after both boundaries. A DofE request has no badge. Complete and Submit preserve it for sessions within the window.
+- [ ] Verify a current benefit and pending renewal are both accessible on the Profile. Check Ready to collect and submitted permit registrations. No benefit icons appear on Entries.
 - [ ] Volunteer with an accompanying adult set on their entry → Child icon shown in session entry list
 - [ ] Volunteer with no accompanying adult → no Child icon
 - [ ] Volunteer whose profile has any computed warnings (e.g. Possible Duplicate, No Consent) → Profile Warning badge shown in session entry list
@@ -166,9 +169,10 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 - [ ] Green flash on success, red on error
 - [ ] Notes debounced 500ms
 - [ ] Label picker buttons toggle label strings in `Labels` field (CSR, Late, DigLead, FirstAider)
-- [ ] FirstAider button only enabled when profile has a valid first aid cert (`profile.stats.isFirstAider`)
+- [ ] FirstAider on duty is a separate Entry label. Check certification against the session date.
 - [ ] Icon updates in entry card immediately after save
 - [ ] **Check In** can save Edit Entry (e.g. tick Checked In or a label) without touching Cancel Booking
+- [ ] A checked-in entry with the Hours box cleared saves as 0 hours (no "Hours must be a non-negative number")
 - [ ] Admin and Check In can cancel a booking and un-cancel it (Cancel Booking, `cancelEntries`); the original cancellation date is kept when saving an already-cancelled entry
 - [ ] Delete Entry shows for Admin only (`deleteEntries`), and only on a cancelled entry; Check In gets 403 from `DELETE /api/entries/:id`
 
@@ -205,16 +209,18 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 
 ### H16. Delete profile
 - [ ] Profile detail → Delete button (only shown if profile has no entries)
-- [ ] Transfer button hidden when profile has no entries, and on an Admin's own profile
+- [ ] Transfer button hidden on an Admin’s own Profile
 - [ ] `DELETE /api/profiles/:slug`
 - [ ] Redirects to volunteers listing
 
 ### H17. Transfer profile
-- [ ] Profile detail → "Transfer" button → only visible when profile has entries
+- [ ] Admin can transfer another Profile, including one with Records but no Entries
 - [ ] Search target → select → confirm
 - [ ] `POST /api/profiles/:slug/transfer` — `{ targetProfileId, deleteAfter? }`
-- [ ] Entries, regulars, records transferred. Duplicates skipped.
+- [ ] Check every Entry and Record moves to the target. Duplicate Regulars for the same Group are skipped. Check for overlapping session Entries.
 - [ ] A Record added directly in SharePoint just before a Transfer is moved too, and Delete refuses a Profile with a Record added that way (both read Entries, Regulars and Records fresh, not from the cache)
+- [ ] Simulate a new Record arriving during Transfer with source deletion selected. Verify the source remains until all links are safely transferred. Test a failed write and retry.
+- [ ] After Transfer compare the Profile chip, Tools export and entry flags for an older acceptance with a higher ID and a newer withdrawal on the same day.
 - [ ] Redirects to target profile (new ID-appended slug)
 
 ### H18. Inline hours editing (profile detail)
@@ -230,13 +236,21 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 - [ ] Uncheck: `DELETE /api/regulars/:id`
 
 ### H20. Create record
-- [ ] Profile detail → Records → "+ Add" → modal with Type, Status, Date
-- [ ] `POST /api/profiles/:id/records` — `{ type, status, date? }`
+- [ ] Profile detail → Records → "+ Add" → modal with Type, then that Type's States, Date (today by default)
+- [ ] `POST /api/profiles/:id/records` — `{ type, state, date? }`; returns the saved Record with its label and style
 - [ ] Record appears in pills list
 
 ### H21. Edit record
-- [ ] Profile detail → click record pill → modal with Status, Date
-- [ ] `PATCH /api/records/:id` — `{ status?, date?, notes? }`; Notes over 255 characters returns 400
+- [ ] Profile detail → click record chip → modal with State (the Record's Type's States), Date, Notes
+- [ ] PATCH the selected item. A decision without a date, an unknown intent and Notes over 255 characters each return 400. A correction can retain the existing date.
+- [ ] Change State on an existing item and confirm. The same ID shows the saved State and Date. Cancelling leaves the item unchanged.
+- [ ] Add a renewed card or certificate. Verify both IDs remain available, the Profile shows the latest item and session icons respect each period. Check the [worked examples](../features/records/examples.md).
+- [ ] Select individual items for Records CSV. Verify Date, Start, End, Subtype and multiline Notes. Check the Tools summary separately.
+- [ ] Add an item and change its State. Check both Decisions point to the same Record ID with the resulting State, Date and Source Tracker. Correct only Notes, Subtype or period dates. Expect no additional Decision and no change to Date.
+- [ ] Follow the [membership example](../features/records/examples.md#charity-membership). Apply alone never grants membership. Admit sets Start and End preserves Start. Verify dates before admission, within each period and between periods after rejoining. Bulk must preserve the original ID and dates when creating a new period.
+- [ ] Test Decline and Refuse separately. An applicant remains refused while appealing. A member remains admitted during proposed removal. Neither process changes the dates while pending. Hours alone cannot change membership. Flag uncertain dates for review.
+- [ ] Verify a First Aid certificate with a Date different from its issue and expiry dates. Passing expiry changes the display without a Decision.
+- [ ] Confirm twice on the same day. Both genuine submissions have separate audit references. Cancelling or saving an unchanged correction adds nothing.
 - [ ] Edit Record shows Notes; a saved note shows again on reopening Edit, and clearing it saves empty
 
 ### H22. Delete record
@@ -248,10 +262,10 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 - [ ] Click → `/profiles/:slug/consent` — shows volunteer name; Submit disabled
 - [ ] Tick Privacy only → Submit enabled; submit → Privacy Consent: Accepted, Photo Consent: Declined
 - [ ] Tick both → submit → both Accepted
-- [ ] Return to profile → record pills show updated status and today's date
-- [ ] `POST /api/profiles/:id/consent` — `{ privacyConsent: true, photoConsent: false }` → 200
+- [ ] Return to profile → record chips show the updated State and today's date
+- [ ] Submit a [complete consent request](../api.md) with Privacy true and Photo false. Expect 200. Check the [worked example](../features/records/examples.md#consent) for reconfirmation, withdrawal, reacceptance and new terms. Verify stable IDs for each Type and version, including across email changes. Start and End stay blank.
 - [ ] `POST /api/profiles/:id/consent` — `{ privacyConsent: false }` → 400 (privacy required)
-- [ ] **Entry detail consent button** (Check In / Admin): visible when volunteer has no Privacy Consent record; hidden once they have an Accepted record
+- [ ] **Entry detail consent button** (Check In / Admin): visible when the latest Privacy Consent is missing or declined, hidden on Accept
 - [ ] Entry detail consent button: clicking navigates to `/profiles/:slug/consent`
 - [ ] **Self-Service**: consent button visible on own entry detail when no privacy consent signed
 - [ ] Self-Service: clicking navigates to `/profiles/:slug/consent`; can submit successfully
@@ -261,10 +275,10 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 ### H23. Bulk add records
 - [ ] Volunteers page → Advanced → no checkboxes ticked → "Add Records" → modal shows count of filtered individuals (groups excluded)
 - [ ] With checkboxes ticked → "Add Records (N)" → modal shows count of selected individuals only
-- [ ] Confirmation dialog: "You are about to update N records with Type: Status"
-- [ ] `POST /api/records/bulk` — `{ profileIds, type, status, date? }`
-- [ ] Shows "Done: X created, Y updated", auto-closes, reloads list
-- [ ] Upsert: same type updates existing records, doesn't duplicate
+- [ ] Try a selection containing a Profile with two awards, or a new certificate without an expiry. Verify the message identifies the Profile and no selected item has changed.
+- [ ] `POST /api/records/bulk` accepts `{ profileIds, type, state, date? }` and offers all configured States for the Type.
+- [ ] A successful batch counts each Profile once, closes the modal and reloads the list.
+- [ ] Verify the selected Profiles show the saved State and Date. Unselected Profiles and unrelated items remain unchanged.
 
 ### H23b. Bulk send email (admin)
 - [ ] Profiles page → select profiles with emails → "Send Email" enabled; profiles without email excluded from count
@@ -296,14 +310,17 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 - [ ] On success: modal closes, selection cleared, profile list reloads
 
 ### H24c. Records page (admin)
+- [ ] Paste two paragraphs into Notes on a test certificate. Save and reload. Check the blank line appears on the card and in Edit. Download the selected Record and check Notes occupies one CSV cell.
 - [ ] Menu shows **Records** for Admin only; Check In opening `/records` is turned away, and `GET /api/records` returns 403 for Check In and Self-Service
-- [ ] Lists every Record (same total as Tools → Records Summary), sorted by Type then Profile name; each card: Type with the Profile's name below (and Notes, if any) on the left, State with the Date below on the right; State green for Invited and Accepted, black otherwise
-- [ ] Type and Status filters; FY is on the Record's Date: All FY, each FY the Records' Dates fall in, Rolling (the year up to today) and Future (today or later), each only when it would show a Record; Records with no Date only under All FY
+- [ ] Lists every Record (same total as the Records list in SharePoint), sorted by Type then Profile name; each card: Type with the Profile's name below (and Notes, if any) on the left, State with the Date below on the right; State green for Invited and Accepted, black otherwise
+- [ ] Type and State filters; FY is on the Record's Date: All FY, each FY the Records' Dates fall in, Rolling (the year up to today) and Future (today or later), each only when it would show a Record; Records with no Date only under All FY
 - [ ] Filters cascade (each offers only what the others leave) and are kept in the address; Share copies the filtered link
 - [ ] Select all / tick cards: the count shows `n / total records`; changing filters drops ticked cards no longer shown
+- [ ] **Download CSV** is disabled until a visible Record is selected. Select two Records for one volunteer and check that the file contains two rows in list order. Filter one out and download again to confirm it is excluded.
+- [ ] Check the columns are Name, Email, Type, State, Date, Start, End, Subtype and Notes. State uses the saved name. Dates use YYYY-MM-DD. Missing fields stay blank and quoted or multiline Notes stay in one cell. The Tools summary export is unchanged.
 - [ ] Edit Record (Admin): **View Archive** at the top (with View Profile on the Records page) opens the Records page for that Profile and Type, with the chip and Type filter set; from the Records page the filters change in place
 - [ ] Profile page (Admin): Records header shows **View All**, which opens the Records page filtered to that Profile with a chip of its name; clicking the chip clears it; the filter is kept in the address. Check In doesn't see View All
-- [ ] Click a card: Edit Record with the Profile's name as title and View Profile at the top; Save (Status, Date, Notes) and Delete update the list
+- [ ] Click a card: Edit Record with the Profile's name as title and View Profile at the top; Save (State, Date, Notes) and Delete update the list
 
 ### H24b. Entries page (admin)
 
@@ -358,8 +375,7 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 ### H25. Eventbrite sync — attendees
 - [ ] Admin → "Fetch New Attendees"
 - [ ] `POST /api/eventbrite/sync-attendees`
-- [ ] Shows "X sessions, Y new profiles, Z new entries, W consent records"
-- [ ] Creates profiles, entries, upserts consent records; new entries have `EventbriteAttendeeID` set in SharePoint
+- [ ] Check the counts of sessions, new profiles, new entries and cancellations. New entries have EventbriteAttendeeID set. Both Fetch New Attendees and Session Refresh check consent even for existing Entries.
 - [ ] Newly synced entry shows Eventbrite icon on session detail (driven by `EventbriteAttendeeID`, not Notes tag)
 - [ ] Two attendees with same name but different emails → two separate profiles created; profile-level "Possible Duplicate" warning badge appears on entry cards (no `#Duplicate` Notes tag)
 - [ ] Attendee name AND email both match an existing profile → same profile reused (email checked against all profile emails, not just the first)
@@ -370,11 +386,11 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 - [ ] Transient Eventbrite 502 during fetch is retried; persistent 502 shows a short unavailable message (no HTML dump)
 - [ ] Triggering sync while one is already running returns 409 "Sync already in progress" (second request rejected immediately)
 
-### H25b. Eventbrite backfill
-- [ ] `POST /api/eventbrite/backfill-attendee-ids` (admin/api-key auth)
-- [ ] Returns `{ updated: N, skipped: M }` — entries updated with `EventbriteAttendeeID`
-- [ ] After backfill, existing Eventbrite entries show the Eventbrite icon (no manual stats or Notes tag needed)
-- [ ] Running a second time: all entries already have ID set → returns `{ updated: 0, skipped: ... }`
+### H25b. Eventbrite consent
+- [ ] Process an existing Entry with a missing consent answer. Check Privacy and Photo independently. Retry after a partial failure without duplicating the Profile, Entry or successful answer.
+- [ ] Import an older acceptance after a newer withdrawal. Preserve the withdrawal and append only the missing historical Decision. Repeat through Session Refresh, Tools and nightly sync in different orders.
+- [ ] Exercise an equal timestamp, different Source, different State, two times on one day and concurrent retries. Verify the [Eventbrite audit key](../features/records.md#eventbrite-submissions). An unavailable audit lookup must be reported.
+- [ ] Confirm an unrecognised answer cannot manufacture a withdrawal. Check Profile warnings after each route.
 
 ### H26. Nightly update (scheduled)
 - [ ] `POST /api/eventbrite/nightly-update` with `X-Api-Key` header
@@ -488,7 +504,7 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 - [ ] Files written to `Backups/` folder in Shared Documents on the Tracker site
 - [ ] Unchanged files are skipped (SHA-256 diff check) — re-running immediately results in 0 updated files
 - [ ] API key auth: `POST /api/backup/export-all` with valid `X-Api-Key` succeeds without session
-- [ ] Backup runs automatically as last step of nightly `POST /api/eventbrite/nightly-update`; result included in summary email
+- [ ] Backup runs automatically during the nightly `POST /api/eventbrite/nightly-update`; result included in summary email
 
 ---
 
@@ -571,7 +587,7 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 - [ ] `GET /api/profiles` — all volunteers with hours, records, membership status
 - [ ] `GET /api/profiles?group=X` — filtered by group attendance
 - [ ] `GET /api/groups` — populate group dropdown
-- [ ] `GET /api/records/options` — populate record type/status dropdowns
+- [ ] `GET /api/profiles/records/options` — the States list, for the Add and Edit Record forms
 - [ ] Warnings filter dropdown appears in the advanced filters row
 - [ ] "All profiles" (default) — no filter applied; all volunteers shown
 - [ ] "All warnings" — only volunteers with at least one warning shown
@@ -581,6 +597,9 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 - [ ] URL query param `?warnings=Possible+Duplicate` persists on page reload and correctly pre-selects the filter
 
 ### M9. Profile detail
+- [ ] In the Records Sandbox, verify a valid card alongside Ready to collect, a valid permit alongside Submit, and only the latest DofE award. Earlier awards remain in the full list.
+- [ ] Check Parking Permit Accept with blank details, Submit with one or two registrations and rejection of a third line. Registration details appear on editable chips only.
+- [ ] Confirm Edit on an ended membership explains how to rejoin. Cancel leaves it untouched. Add a new membership and verify the original period remains.
 - [ ] `GET /api/profiles/:slug` — slug format is `name-id` (e.g. `gary-downs-42`); resolves correctly even when two profiles share a name
 - [ ] `GET /api/records/options` — populate record dropdowns
 - [ ] `GET /auth/me` — determines inline hours editing permissions
@@ -602,9 +621,6 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 ### M13. CSV exports
 - [ ] `GET /api/sessions/export` — downloads FE Hours CSV (this FY, past sessions)
 - [ ] `GET /api/records/export` — downloads Records CSV with hours breakdown
-- [ ] Tools → *Records Summary* downloads `{date} DTV Records Summary {environment}.json`: totals by Type and Status, the Records columns, and Profile counts with fingerprints; no names, emails or IDs. Check In and Self-Service get 403 from `GET /api/records/summary`
-- [ ] Records Summary `states`: null until the Records State column exists; then Records with and without a State, counts by State Type and Name, `typeMismatch` and `stateNotFound` both 0 after the migration
-- [ ] Tools → *Records Migration* (Admin only, temporary): *Dry Run* downloads the States it would add and the Records it would set, per Type, and writes nothing; it explains plainly if the State column is missing. *Run Migration* asks to confirm, then reports States added and Records set; a second run finds nothing to do
 - [ ] `GET /api/profiles/export?...` — downloads Profiles CSV with filter params
 
 ---
@@ -647,9 +663,9 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 ### L2. Volunteers advanced filters (client-side)
 - [ ] Type: All / Individuals / Groups
 - [ ] Hours: All / 0h / <15h / 15h+ / 15-30h / 30h+. Boundaries include the lower edge: exactly 15h shows in 15h+ and 15-30h; exactly 30h shows in 30h+ and 15h+, not 15-30h
-- [ ] Record Type lists only Types the shown volunteers have a Record of (e.g. no DofE until someone has one); Status lists only statuses they have, plus *No record* when it would match anyone
-- [ ] Status works without a Type: *Declined* shows everyone with any Declined Record; *No record* shows volunteers with no Records at all
-- [ ] Type + Status: that Type's Record has the Status; Type + *No record*: volunteers without that Type
+- [ ] Record Type lists only Types the shown volunteers have a Record of (e.g. no DofE until someone has one); State lists only States they have, plus *No record* when it would match anyone
+- [ ] State works without a Type: *Declined* shows everyone whose current Record of some Type is Declined; *No record* shows volunteers with no Records at all
+- [ ] Type + State: that Type's current Record has the State; Type + *No record*: volunteers without that Type
 - [ ] Changing other filters drops a Record choice that no longer has anyone (back to All); choices kept in the address
 - [ ] Filters combine with AND logic
 - [ ] Closing advanced section resets all filters and clears selection
@@ -699,8 +715,8 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 - [ ] If the Term Store lookup fails, check Preview logs for a single diagnostic with the operation, status, Graph error code, safe message and request ID when available. Check that the API response stays generic and that no request configuration, credentials, headers or signed links appear in the log.
 
 ### L5. SVG badge icons
-- [ ] Member: green medal — shown for charity members
-- [ ] Card: green receipt (Accepted) / orange (Invited)
+- [ ] Member badge appears on current member Profiles only. Verify absence on Session and Entry views, including recent and past entries.
+- [ ] No Discount Card or Parking Permit icon on Session or Entry views
 - [ ] Group: green people — shown for group/company profiles
 - [ ] Tooltips on hover
 - [ ] Present on: volunteers, session detail, profile detail, entry detail

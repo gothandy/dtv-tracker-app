@@ -13,10 +13,10 @@
           title="Profile Warning"
         />
         <img
-          v-if="profile.cardStatus"
+          v-if="profile.cardStatus && ['Invite', 'Accept', 'Valid'].includes(profile.cardStatus)"
           src="/icons/badges/card.svg"
           class="pli-badge"
-          :class="profile.cardStatus === 'Invited' ? 'svg-orange' : 'svg-green'"
+          :class="profile.cardStatus === 'Invite' ? 'svg-orange' : 'svg-green'"
           :alt="`Card: ${profile.cardStatus}`"
           :title="`Card: ${profile.cardStatus}`"
         />

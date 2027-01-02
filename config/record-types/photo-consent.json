@@ -1,0 +1,13 @@
+{
+  "name": "Photo Consent",
+  "start": {},
+  "end": {},
+  "subtype": {
+    "label": "Terms",
+    "choices": ["v1.0"]
+  },
+  "notes": {
+    "multiline": false,
+    "label": "Email"
+  }
+}

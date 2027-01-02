@@ -1,0 +1,25 @@
+{
+  "name": "DofE",
+  "start": {
+    "states": ["Approve", "Complete", "Submit"],
+    "required": true
+  },
+  "end": {
+    "states": ["Approve", "Complete", "Submit"],
+    "required": true
+  },
+  "subtype": {
+    "label": "Level",
+    "required": true,
+    "choices": [
+      "Bronze",
+      "Silver",
+      "Gold"
+    ]
+  },
+  "notes": {
+    "multiline": false,
+    "label": "eDofE ID"
+  },
+  "periodDefault": "september-year"
+}

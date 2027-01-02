@@ -18,72 +18,18 @@
         <AlertBanner message="You do not have permission to collect consent for this profile." type="error" />
       </div>
 
-      <!-- Form -->
-      <h2>Form</h2>
-      <div class="task-body">
-        <FormCard title="Collect Consent" subtitle="Collecting consent for Jane Smith">
-          <FormCheckboxItem
-            v-model="privacyConsent"
-            label="I agree to my personal data being stored and used for volunteer coordination."
-            description="This includes your name, email address, and session attendance records."
-            :required="true"
-          />
-          <FormCheckboxItem
-            v-model="photoConsent"
-            label="I agree to photos and videos of me being used in DTV communications."
-            description="Photos may appear on social media, newsletters, and the DTV website."
-          />
-          <a href="/privacy" target="_blank" class="privacy-link">Read our privacy policy</a>
-          <FormSubmitRow>
-            <AppButton usage="task" label="Save consent" :disabled="!privacyConsent" />
-          </FormSubmitRow>
-        </FormCard>
-      </div>
-
-      <!-- Working -->
-      <h2>Saving…</h2>
-      <div class="task-body">
-        <FormCard title="Collect Consent" subtitle="Collecting consent for Jane Smith">
-          <FormCheckboxItem
-            :model-value="true"
-            label="I agree to my personal data being stored and used for volunteer coordination."
-            description="This includes your name, email address, and session attendance records."
-            :required="true"
-          />
-          <FormCheckboxItem
-            :model-value="false"
-            label="I agree to photos and videos of me being used in DTV communications."
-            description="Photos may appear on social media, newsletters, and the DTV website."
-          />
-          <a href="/privacy" target="_blank" class="privacy-link">Read our privacy policy</a>
-          <FormSubmitRow>
-            <AppButton usage="task" label="Saving…" :working="true" />
-          </FormSubmitRow>
-        </FormCard>
-      </div>
-
-      <!-- Submit error -->
-      <h2>Submit error</h2>
-      <div class="task-body">
-        <FormCard title="Collect Consent" subtitle="Collecting consent for Jane Smith">
-          <FormCheckboxItem
-            :model-value="true"
-            label="I agree to my personal data being stored and used for volunteer coordination."
-            description="This includes your name, email address, and session attendance records."
-            :required="true"
-          />
-          <FormCheckboxItem
-            :model-value="false"
-            label="I agree to photos and videos of me being used in DTV communications."
-            description="Photos may appear on social media, newsletters, and the DTV website."
-          />
-          <a href="/privacy" target="_blank" class="privacy-link">Read our privacy policy</a>
-          <FormSubmitRow>
-            <AppButton usage="task" label="Save consent" />
-            <p class="form-error">Could not save consent. Please try again.</p>
-          </FormSubmitRow>
-        </FormCard>
-      </div>
+      <p>Sample data only. Saving here shows the answers without writing to SharePoint.</p>
+      <template v-for="example in examples" :key="example.title">
+        <h2>{{ example.title }}</h2>
+        <div class="task-body">
+          <ConsentForm name="Jane Smith" :emails="example.emails" terms="v1.0" :error="example.error"
+            @submit="answers[example.title] = $event" />
+          <p v-if="answers[example.title]" role="status">
+            {{ answers[example.title].email }} · Terms {{ answers[example.title].terms }} ·
+            Privacy accepted · Photos {{ answers[example.title].photoConsent ? 'accepted' : 'declined' }}
+          </p>
+        </div>
+      </template>
 
       <!-- Success -->
       <h2>Success</h2>
@@ -106,15 +52,20 @@ import { ref } from 'vue'
 import { usePageTitle } from '../../composables/usePageTitle'
 import DefaultLayout from '../../layouts/DefaultLayout.vue'
 import FormCard from '../../components/forms/FormCard.vue'
-import FormCheckboxItem from '../../components/forms/FormCheckboxItem.vue'
+import ConsentForm from '../../components/profiles/ConsentForm.vue'
 import FormSubmitRow from '../../components/forms/FormSubmitRow.vue'
 import AppButton from '../../components/AppButton.vue'
 import AlertBanner from '../../components/forms/AlertBanner.vue'
 
 usePageTitle('Sandbox — ConsentPage')
 
-const privacyConsent = ref(false)
-const photoConsent = ref(false)
+const examples = [
+  { title: 'Verified sign-in or one Profile address', emails: ['jane@example.org'] },
+  { title: 'Staff choosing a Profile address', emails: ['jane@example.org', 'jane.smith@example.net'] },
+  { title: 'No email available', emails: [] },
+  { title: 'Save error', emails: ['jane@example.org'], error: 'Could not save consent. Please try again.' },
+]
+const answers = ref<Record<string, { email: string; terms: string; photoConsent: boolean }>>({})
 </script>
 
 <style scoped>
@@ -138,19 +89,5 @@ const photoConsent = ref(false)
 .status-text strong {
   opacity: 1;
   font-weight: 700;
-}
-
-.privacy-link {
-  display: block;
-  margin-top: 0.75rem;
-  font-size: 0.85rem;
-  color: var(--color-dtv-green-dark);
-}
-
-.form-error {
-  font-size: 0.875rem;
-  color: var(--color-dtv-dirt);
-  text-align: center;
-  margin: 0;
 }
 </style>

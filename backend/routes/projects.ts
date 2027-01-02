@@ -1,4 +1,5 @@
 import express, { Request, Response, Router } from 'express';
+import { validateEditFields } from '../middleware/validate-edit-fields';
 import path from 'path';
 import multer from 'multer';
 /// <reference path="../types/express-session.d.ts" />
@@ -534,7 +535,7 @@ router.post('/projects', requirePermission('editProjects'), async (req: Request,
   }
 });
 
-router.patch('/projects/:key', requirePermission('editProjects'), async (req: Request, res: Response) => {
+router.patch('/projects/:key', requirePermission('editProjects'), validateEditFields('displayName', 'description', 'key', 'metadata', 'status'), async (req: Request, res: Response) => {
   try {
     const key = String(req.params.key).toLowerCase();
     const { displayName, description, key: newKeyRaw, metadata } = req.body;

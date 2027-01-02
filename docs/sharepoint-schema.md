@@ -165,7 +165,7 @@ This is a **many-to-many junction table** that creates the relationship between:
 | **MatchName** | MatchName | Single line of text | No | - | Lowercase name for Eventbrite matching |
 | **User** | User | Single line of text | No | - | DTV Entra ID username (e.g. andrew.davies@dtv.org.uk) |
 | **IsGroup** | IsGroup | Yes/No | No | No | Flag indicating if this is a group profile |
-| **Stats** | Stats | Multiple lines of text | No | - | Pre-computed JSON: `{ "hoursByFY": { "FY2025": N }, "sessionsByFY": { "FY2025": N }, "sessionIds": [N, ...], "isMember": bool, "cardStatus": "Accepted"\|"Invited"\|null, "isFirstAider": bool, "noPhoto": bool }` |
+| **Stats** | Stats | Multiple lines of text | No | - | Pre-computed JSON: `{ "hoursByFY": { "FY2025": N }, "sessionsByFY": { "FY2025": N }, "sessionIds": [N, ...], "isMember": bool, "cardStatus": "Ready", "isFirstAider": bool, "noPhoto": bool }` |
 | **Modified** | Modified | Date and Time | Auto | - | Last modified timestamp (read-only) |
 | **Created** | Created | Date and Time | Auto | - | Creation timestamp (read-only) |
 
@@ -174,10 +174,10 @@ The `Stats` JSON field caches values derived from the Entries and Records lists 
 - **hoursByFY**: dictionary of hours per financial year (e.g. `{ "FY2025": 120.0, "FY2026": 45.5 }`)
 - **sessionsByFY**: dictionary of session count per financial year
 - **sessionIds**: ordered list of session IDs the volunteer has attended; `sessionIds[0]` is their first-ever session (used to derive `isNew`)
-- **isMember**: true if the profile has a Charity Membership record with Status "Accepted"
-- **cardStatus**: discount card status — "Accepted", "Invited", or null
+- **isMember** reports membership today from [approved periods](features/records.md#charity-membership). Apply records an application only.
+- **cardStatus**: latest Discount Card State or null. Use individual Records for overlapping benefits on the Profile
 - **isFirstAider**: true if the profile holds a valid (non-expired) First Aid Certificate record
-- **noPhoto**: true if the profile has no Accepted Photo Consent record (always reflects current state — GDPR)
+- **noPhoto** is true when the current Photo Consent answer is missing or declined.
 
 `thisFY` and `lastFY` totals are derived at request time from the dictionaries using `calculateCurrentFY()`. This avoids stale data at financial year boundaries.
 
@@ -251,58 +251,59 @@ This is a **many-to-many junction table** that creates the relationship between:
 
 ## 6. Records List
 
-**Purpose**: Tracks consents, benefits, and governance items per volunteer profile
+Each row in `Lists/Records` represents one item belonging to a Profile. See [Records, States and Decisions](features/records.md) for the agreed lifecycle, field meanings and which items to use for a particular view.
 
-**Address**: `Lists/Records` (the tracker finds the list by address; `SHAREPOINT_ADDRESSES` in `backend/config.ts`)
+| Internal name | SharePoint type | Meaning |
+| --- | --- | --- |
+| ID | Counter | Stable item identity, including through a change of State |
+| Title | Single line of text | Built-in SharePoint label |
+| Profile | Lookup to Profiles | Volunteer who owns this item. Graph field `ProfileLookupId` |
+| State | Lookup to States | Current State and its Type. Graph field `StateLookupId` |
+| Date | Date and Time | Timestamp of the decision establishing or reconfirming the saved State. Compare instants and display the UK calendar day |
+| Start | Date only | First applicable day where known, including effective admission for membership. Unused for Privacy and Photo Consent |
+| End | Date only | Last applicable day for expiry-based items. Effective cessation date for membership. Unused for Privacy and Photo Consent |
+| Subtype | Single line of text | Classification such as certificate name or DofE level. Terms version for Privacy and Photo Consent |
+| Notes | Multiple lines of text | Plain text, append changes off. Up to 255 characters in the form. The current Privacy and Photo forms label this Email. See [submission evidence](features/records.md#terms-and-email) |
+| Created, Modified | System timestamps | When SharePoint created and last changed the row |
 
-### Columns
-
-| Column Name | Internal Name | Type | Required | Description |
-|------------|---------------|------|----------|-------------|
-| **ID** | ID | Counter | Auto | Unique identifier (Primary Key) |
-| **Title** | Title | Single line of text | No | Auto-generated or unused |
-| **Profile** | Profile | Lookup | No | Links to Profiles list (shows Title) |
-| **Type** | Type | Choice | No | Record type (see choices below) |
-| **Status** | Status | Choice | No | Record status (see choices below). Replaced by State in Records v2 PR 1 ([#322](https://github.com/gothandy/dtv-tracker-app/issues/322)), then removed |
-| **State** | State | Lookup | No | Being added: lookup to the States list, set by the Records v2 migration; read by the app from PR 1 |
-| **Date** | Date | Date and Time | No | The date of the record: when it happened, or will (e.g. an expiry); read as a UK date |
-| **Notes** | Notes | Single line of text | No | Free text, 255 characters at most; edited in Edit Record |
-| **Modified** | Modified | Date and Time | Auto | Last modified timestamp (read-only) |
-| **Created** | Created | Date and Time | Auto | Creation timestamp (read-only) |
-
-### Choice Values
-
-**Type** (preview, 2 Nov 2026): Privacy Consent, Photo Consent, Newsletter Consent, Charity Membership, Discount Card, Bike Park Wales, Facebook Group, Parking Permit, First Aid Certificate, DofE
-
-**Status** (preview, 3 Nov 2026): Invited, Accepted, Declined, Expires, Expired. Status checks go through `recordStatus()` (`types/record-status.ts`).
-
-Start and End (date only) were added for an earlier Records v2 design and are no longer used; the app doesn't read them, and they can be deleted.
-
-### Lookup Fields
-- **Profile** / **ProfileLookupId**: Lookup to Profiles list
-
-### Data Model Notes
-One profile can have multiple records of different types. Consent records (Privacy, Photo) are upserted during Eventbrite attendee sync — one per profile+type, latest answer wins.
-
-A volunteer becomes a **member** when they have a "Charity Membership" record with Status "Accepted".
-
----
+A Profile may have several items of one Type. State, Date, Start and End describe different facts. The Type comes from the State lookup. Date remains part of the model even for an item with both period dates.
 
 ## 6b. States List
 
-**Purpose**: each Record Type's States (Records v2, [#322](https://github.com/gothandy/dtv-tracker-app/issues/322)). A Record's State is a lookup to an item here, and its Type comes from that item. Filled first by the Records migration (Tools, from each Record's Type and Status), then edited by the maintainer. Read by the app from Records v2 PR 1.
+Tracker resolves `Lists/States` at startup. Maintain one definition per **RecordType and Name** pair. A State can be used by many Records.
 
-**Address**: `Lists/States`. Must exist before the app starts (it looks up every list's ID by address).
+| Internal name | SharePoint type | Meaning |
+| --- | --- | --- |
+| Title | Single line of text | Readable lookup label, for example Charity Membership Admit |
+| RecordType | Choice | Type shared with the Record Type definitions |
+| Name | Single line of text | Saved State name offered in the selector, for example Accept |
+| Config | Multiple lines of text | Plain JSON text with append changes off. Contains display variants and an optional entry icon rule |
 
-| Column Name | Internal Name | Type | Required | Description |
-|------------|---------------|------|----------|-------------|
-| **Title** | Title | Single line of text | No | "{Record Type} {Name}" (e.g. *Charity Membership Accepted*), written by the migration so SharePoint's dropdowns and views read naturally; the app reads Name. Re-running the migration overwrites any Title that doesn't match |
-| **Name** | Name | Single line of text | Yes | The State's name, shown in Add and Edit |
-| **Record Type** | RecordType | Choice (every Record Type, spelt as in Records Type) | Yes | The Record Type it belongs to; the migration writes the Records Type value. Not called Type: that name clashes with SharePoint's built-in DocIcon column |
-| **Before** | | Single line of text | No | Shown up to and including the Record's Date (e.g. *Expires*); blank = Name (from PR 1) |
-| **After** | | Single line of text | No | Shown from the day after the Record's Date (e.g. *Expired*); blank = Name (from PR 1) |
-| **Order** | | Number | No | Order in the dropdown (from PR 1) |
-| **Notes hint** | | Single line of text | No | Placeholder for Notes (from PR 1) |
+The [reference definitions](features/records/states.json) show Config as an object. Store that object as JSON text in the SharePoint field. Use the target site's lookup IDs. A display change at expiry does not create another State or modify the Record.
+
+---
+
+## 6c. Decisions List
+
+**Audit only.** Tracker appends an entry to `Lists/Decisions` for each initial decision, reconfirmation, State change or correction to State or Date. An edit confined to Start, End, Subtype or Notes adds no Decision. Staff investigate directly in SharePoint. Tracker derives the item's facts from [Records and States](features/records.md#decisions-and-audit) alone. Only Eventbrite checks for an existing audit entry. This check never controls a Record update.
+
+| Field | SharePoint type | Meaning |
+| --- | --- | --- |
+| Title | Built-in single line of text | Indexed with unique values enforced. Tracker assigns a fresh reference per write and reuses it for targeted retries. Eventbrite checks the [audit fields](features/records.md#eventbrite-submissions) when importing again. Optional for direct entry |
+| Record | Single lookup to Records → ID | Required. The item to which this decision applies |
+| State | Single lookup to States → Title | Required. State at the time of this decision, which may differ from the current Record |
+| Date | Date and Time | Required. Original decision timestamp, including for late Eventbrite evidence |
+| Source | Single line of text | `Tracker` for changes made in Tracker, including corrections. `Eventbrite` for Eventbrite answers. Direct SharePoint entries can leave this blank |
+
+The linked consent Record identifies the terms version. This schema does not preserve the address of each response. SharePoint supplies Created and Created By automatically. Neither identifies the submission source. Check Record, State, Date and Source together for Eventbrite duplicates.
+
+### Checking and recovering an audit write
+
+From the configured Tracker installation, run `node dist/backend/services/retry-decision.js --check` to verify the column definitions and lookup targets without reading audit entries. Tracker discovers list addresses at startup. Restart it if the list was created after startup.
+
+If the audit write fails or times out, Tracker keeps the saved Record. Look for `[Decisions] Retry:` in the server log. Copy the JSON after that label unchanged, including the site and Title. In the same environment run `node dist/backend/services/retry-decision.js '<JSON>'` with that object as one argument. This submits only the original audit entry. Do not resubmit a Tracker form. Eventbrite can also fill an audit gap on replay once the duplicate check is implemented.
+
+If SharePoint reports a duplicate Title, check the matching entry directly in SharePoint. A lost response can leave a successful write unconfirmed. Keep the original reference to prevent duplicates.
 
 ---
 
@@ -372,7 +373,9 @@ Each context's variables are listed, with descriptions, in `TEMPLATE_VARIABLES` 
 3. **Profiles → Entries**: One volunteer can have many entries
 4. **Profiles → Regulars**: One volunteer can be regular for many groups
 5. **Groups → Regulars**: One group can have many regular volunteers
-6. **Profiles → Records**: One volunteer can have many consent/governance records
+6. **Profiles → Records** — one volunteer can have many items.
+7. **States → Records** — one State definition can describe many items.
+8. **Records → Decisions** — one item can have many decisions, each with its own State lookup.
 
 ---
 
@@ -383,7 +386,7 @@ Each context's variables are listed, with descriptions, in `TEMPLATE_VARIABLES` 
 - Field name constants are defined in `services/field-names.ts` — use these instead of hardcoded strings.
 
 ### Calculated Fields
-- The app calculates all derived values (hours, registrations, financial year, membership) from source entries at query time.
+- The app calculates all derived values (hours, registrations, financial year, membership) from their source data. Use membership Records for dated membership enquiries.
 - No Power Automate flows update fields. The app is the sole source of truth for derived data.
 - Server-side caching (5-minute TTL) keeps this performant despite recalculating on each request.
 

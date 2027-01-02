@@ -26,7 +26,15 @@ describe('matchAddresses', () => {
   it('finds every list and library by address', () => {
     const ids = matchAddresses(ALL_LISTS, ALL_DRIVES, SITE)
     expect(ids.lists.templates).toBe('id-Lists/Templates')
+    expect(ids.lists.decisions).toBe('id-Lists/Decisions')
     expect(ids.libraries.documents).toBe('id-Shared Documents')
+  })
+
+  it('keeps the app available without the audit list', () => {
+    const lists = ALL_LISTS.filter(l => !l.webUrl.endsWith('/Decisions'))
+    const ids = matchAddresses(lists, ALL_DRIVES, SITE)
+    expect(ids.lists.decisions).toBe('')
+    expect(ids.lists.records).toBe('id-Lists/Records')
   })
 
   it("uses each list's own ID", () => {

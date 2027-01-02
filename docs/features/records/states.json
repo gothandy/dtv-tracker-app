@@ -1,0 +1,497 @@
+[
+  {
+    "Title": "First Aid Certificate Valid",
+    "RecordType": "First Aid Certificate",
+    "Name": "Valid",
+    "Config": {
+      "display": {
+        "beforeEnd": {
+          "label": "Valid until",
+          "style": "Active"
+        },
+        "afterEnd": {
+          "label": "Expired",
+          "style": "Warn"
+        }
+      },
+      "entryIcon": {
+        "name": "First Aid",
+        "logic": "Between"
+      }
+    }
+  },
+  {
+    "Title": "Privacy Consent Accept",
+    "RecordType": "Privacy Consent",
+    "Name": "Accept",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Accepted",
+          "style": "Active"
+        }
+      },
+      "entryIcon": {
+        "name": "Privacy",
+        "logic": "Missing"
+      }
+    }
+  },
+  {
+    "Title": "Privacy Consent Decline",
+    "RecordType": "Privacy Consent",
+    "Name": "Decline",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Declined",
+          "style": "Warn"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Photo Consent Accept",
+    "RecordType": "Photo Consent",
+    "Name": "Accept",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Accepted",
+          "style": "Active"
+        }
+      },
+      "entryIcon": {
+        "name": "Media",
+        "logic": "Missing"
+      }
+    }
+  },
+  {
+    "Title": "Photo Consent Decline",
+    "RecordType": "Photo Consent",
+    "Name": "Decline",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Declined",
+          "style": "Warn"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Facebook Group Invite",
+    "RecordType": "Facebook Group",
+    "Name": "Invite",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Invited",
+          "style": "Info"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Facebook Group Accept",
+    "RecordType": "Facebook Group",
+    "Name": "Accept",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Accepted",
+          "style": "Active"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Facebook Group Decline",
+    "RecordType": "Facebook Group",
+    "Name": "Decline",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Declined",
+          "style": "Warn"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Newsletter Consent Invite",
+    "RecordType": "Newsletter Consent",
+    "Name": "Invite",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Invited",
+          "style": "Info"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Newsletter Consent Accept",
+    "RecordType": "Newsletter Consent",
+    "Name": "Accept",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Accepted",
+          "style": "Active"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Newsletter Consent Decline",
+    "RecordType": "Newsletter Consent",
+    "Name": "Decline",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Declined",
+          "style": "Warn"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Charity Membership Invite",
+    "RecordType": "Charity Membership",
+    "Name": "Invite",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Invited",
+          "style": "Info"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Charity Membership Decline",
+    "RecordType": "Charity Membership",
+    "Name": "Decline",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Declined",
+          "style": "Info"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Charity Membership Apply",
+    "RecordType": "Charity Membership",
+    "Name": "Apply",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Applied",
+          "style": "Info"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Charity Membership Admit",
+    "RecordType": "Charity Membership",
+    "Name": "Admit",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Admitted",
+          "style": "Active"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Charity Membership Refuse",
+    "RecordType": "Charity Membership",
+    "Name": "Refuse",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Refused",
+          "style": "Warn"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Charity Membership End",
+    "RecordType": "Charity Membership",
+    "Name": "End",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Ended",
+          "style": "Warn"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Parking Permit Invite",
+    "RecordType": "Parking Permit",
+    "Name": "Invite",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Invited",
+          "style": "Info"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Parking Permit Accept",
+    "RecordType": "Parking Permit",
+    "Name": "Accept",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Accepted",
+          "style": "Active"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Parking Permit Decline",
+    "RecordType": "Parking Permit",
+    "Name": "Decline",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Declined",
+          "style": "Info"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Parking Permit Submit",
+    "RecordType": "Parking Permit",
+    "Name": "Submit",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Submitted",
+          "style": "Info"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Parking Permit Valid",
+    "RecordType": "Parking Permit",
+    "Name": "Valid",
+    "Config": {
+      "display": {
+        "beforeEnd": {
+          "label": "Valid until",
+          "style": "Active"
+        },
+        "afterEnd": {
+          "label": "Expired",
+          "style": "Warn"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Discount Card Invite",
+    "RecordType": "Discount Card",
+    "Name": "Invite",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Invited",
+          "style": "Info"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Discount Card Accept",
+    "RecordType": "Discount Card",
+    "Name": "Accept",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Accepted",
+          "style": "Active"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Discount Card Decline",
+    "RecordType": "Discount Card",
+    "Name": "Decline",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Declined",
+          "style": "Info"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Discount Card Ready",
+    "RecordType": "Discount Card",
+    "Name": "Ready",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Ready to collect",
+          "style": "Info"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Discount Card Valid",
+    "RecordType": "Discount Card",
+    "Name": "Valid",
+    "Config": {
+      "display": {
+        "beforeEnd": {
+          "label": "Valid until",
+          "style": "Active"
+        },
+        "afterEnd": {
+          "label": "Expired",
+          "style": "Warn"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Bike Park Wales Invite",
+    "RecordType": "Bike Park Wales",
+    "Name": "Invite",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Invited",
+          "style": "Info"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Bike Park Wales Accept",
+    "RecordType": "Bike Park Wales",
+    "Name": "Accept",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Accepted",
+          "style": "Active"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Bike Park Wales Decline",
+    "RecordType": "Bike Park Wales",
+    "Name": "Decline",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Declined",
+          "style": "Info"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Bike Park Wales Redeem",
+    "RecordType": "Bike Park Wales",
+    "Name": "Redeem",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Redeemed",
+          "style": "Info"
+        }
+      }
+    }
+  },
+  {
+    "Title": "DofE Request",
+    "RecordType": "DofE",
+    "Name": "Request",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Requested",
+          "style": "Info"
+        }
+      }
+    }
+  },
+  {
+    "Title": "DofE Approve",
+    "RecordType": "DofE",
+    "Name": "Approve",
+    "Config": {
+      "display": {
+        "beforeEnd": {
+          "label": "Participation ends",
+          "style": "Active"
+        },
+        "afterEnd": {
+          "label": "Participation ended",
+          "style": "Info"
+        }
+      },
+      "entryIcon": {
+        "name": "DofE",
+        "logic": "Between"
+      }
+    }
+  },
+  {
+    "Title": "DofE Complete",
+    "RecordType": "DofE",
+    "Name": "Complete",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Completed",
+          "style": "Active"
+        }
+      },
+      "entryIcon": {
+        "name": "DofE",
+        "logic": "Between"
+      }
+    }
+  },
+  {
+    "Title": "DofE Submit",
+    "RecordType": "DofE",
+    "Name": "Submit",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Submitted",
+          "style": "Info"
+        }
+      },
+      "entryIcon": {
+        "name": "DofE",
+        "logic": "Between"
+      }
+    }
+  }
+]

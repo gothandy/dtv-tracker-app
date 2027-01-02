@@ -42,7 +42,7 @@
     <ProfileBulkRecordsModal
       v-if="showBulkModal"
       :count="individualSelectedCount"
-      :record-options="recordOptions"
+      :states="recordStates"
       :working="bulkWorking"
       :error="bulkError"
       @close="showBulkModal = false"
@@ -84,6 +84,7 @@ import ProfileListActions from '../components/profiles/ProfileListActions.vue'
 import ProfileListResults from '../components/profiles/ProfileListResults.vue'
 import ProfileBulkRecordsModal from './modals/ProfileBulkRecordsModal.vue'
 import type { BulkRecordPayload } from './modals/ProfileBulkRecordsModal.vue'
+import { apiErrorMessage } from '../utils/api-error'
 import ProfileBulkEmailModal from './modals/ProfileBulkEmailModal.vue'
 import type { BulkEmailPayload } from './modals/ProfileBulkEmailModal.vue'
 import ProfileBulkEntriesModal from './modals/ProfileBulkEntriesModal.vue'
@@ -99,6 +100,7 @@ import { bulkEntrySessionOptions as buildBulkEntrySessionOptions } from '../util
 import { useRouter } from 'vue-router'
 import { profilePath } from '../router'
 import type { ProfileResponse, TemplateResponse } from '../../../types/api-responses'
+import type { RecordState } from '../../../types/record-state'
 import { pruneSelectionToVisible, visibleSelected } from '../utils/listSelection'
 
 usePageTitle('Profiles')
@@ -128,7 +130,7 @@ const entriesError = ref('')
 const showAddProfile = ref(false)
 const addProfileWorking = ref(false)
 const addProfileError = ref('')
-const recordOptions = ref<{ types: string[]; statuses: string[] }>({ types: [], statuses: [] })
+const recordStates = ref<RecordState[]>([])
 
 watch(filtered, list => {
   const pruned = pruneSelectionToVisible(selected.value, list)
@@ -168,7 +170,7 @@ async function onBulkSave(payload: BulkRecordPayload) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ profileIds: individualIds, ...payload }),
     })
-    if (!res.ok) throw new Error(`Bulk records failed (${res.status})`)
+    if (!res.ok) throw new Error(await apiErrorMessage(res, 'Failed to add Records.'))
     showBulkModal.value = false
     selected.value = []
     await store.fetch(fy.value, group.value)
@@ -283,7 +285,7 @@ onMounted(async () => {
     const res = await fetch('/api/profiles/records/options')
     if (res.ok) {
       const json = await res.json()
-      recordOptions.value = json.data ?? { types: [], statuses: [] }
+      recordStates.value = json.data?.states ?? []
     }
   } catch (e) {
     console.error('[ProfileListPage] failed to load record options', e)

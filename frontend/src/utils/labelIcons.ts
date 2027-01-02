@@ -27,6 +27,7 @@ export const LABEL_ICONS: LabelIcon[] = [
   { icon: 'badges/regular.svg',    alt: 'Regular',        type: 'tag', labelKey: 'Regular' },
   { icon: 'badges/new.svg',        alt: 'New',            type: 'tag' },
   { icon: 'badges/nophoto.svg',    alt: 'No Photo',       type: 'tag', color: 'red' },
+  { icon: 'brands/dofe.svg',       alt: 'DofE',           type: 'tag' },
   { icon: 'status/warning.svg',    alt: 'Profile Warning', type: 'badge', color: 'red' },
 ]
 
@@ -44,8 +45,9 @@ interface EntryIconSource {
   hasProfileWarning?: boolean
   eventbriteAttendeeId?: string
   isNew?: boolean               // profile.stats.sessionIds[0] === sessionId
-  noPhoto?: boolean             // profile.stats.noPhoto (always current)
-  isFirstAiderAvailable?: boolean  // profile.stats.isFirstAider
+  noPhoto?: boolean             // current photo consent
+  isFirstAiderAvailable?: boolean  // certificate valid on the session date
+  isDofE?: boolean                 // approved period covers the session date
 }
 
 /** Builds the full icon list for an entry: profile badges + derived badges + labels */
@@ -69,8 +71,7 @@ export function iconsForEntry(e: EntryIconSource): LabelIcon[] {
 
   // Profile-level badges (always from profile fields)
   if (e.isMember) icons.push({ icon: 'badges/member.svg', alt: 'Charity Member', type: 'badge' })
-  if (e.cardStatus === 'Accepted') icons.push({ icon: 'badges/card.svg', alt: 'Benefits Card', type: 'badge' })
-  if (e.cardStatus === 'Invited')  icons.push({ icon: 'badges/card.svg', alt: 'Card Invited', type: 'badge', color: 'orange' })
+  if (e.cardStatus === 'Valid') icons.push({ icon: 'badges/card.svg', alt: 'Benefits Card', type: 'badge' })
   if (e.isGroup) icons.push({ icon: 'badges/group.svg', alt: 'Group / Company', type: 'badge' })
   if (e.hasProfileWarning) icons.push({ icon: 'status/warning.svg', alt: 'Profile Warning', type: 'badge', color: 'red' })
 
@@ -78,9 +79,9 @@ export function iconsForEntry(e: EntryIconSource): LabelIcon[] {
   if (e.isChild) icons.push({ icon: 'badges/child.svg', alt: 'Child', type: 'tag' })
   if (e.eventbriteAttendeeId) icons.push({ icon: 'brands/eventbrite.svg', alt: 'Eventbrite', type: 'tag' })
 
-  // Derived from profile.stats
   if (e.isNew) icons.push({ icon: 'badges/new.svg', alt: 'New', type: 'tag' })
   if (e.noPhoto) icons.push({ icon: 'badges/nophoto.svg', alt: 'No Photo', type: 'tag', color: 'red' })
+  if (e.isDofE) icons.push({ icon: 'brands/dofe.svg', alt: 'DofE', type: 'tag' })
 
   // Labels (stored on entry)
   if (labels.includes('Regular')) icons.push({ icon: 'badges/regular.svg', alt: 'Regular', type: 'tag' })

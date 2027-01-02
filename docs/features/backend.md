@@ -8,7 +8,9 @@ Full create/read/update/delete for all entities via TypeScript API routes:
 - **Sessions** — events linked to a group; date required; hours and registrations calculated from entries
 - **Entries** — volunteer↔session junction; check-in (`Checked`), `Hours`, `Count`, `Notes` (hashtags)
 - **Profiles** — volunteer records; `Email` comma-separated for multi-address matching
-- **Records** — consents and governance items per profile (Privacy, Photo, Newsletter, Membership, Discount Card)
+- **[Records](records.md)** hold individual items and their latest decision for each Profile.
+- **States** supply each Record's Type, saved State name and display rules.
+- **Decisions** preserve the audit for staff in SharePoint. Eventbrite alone checks for existing audit evidence. Current standing always comes from Records and States.
 - **Regulars** — profile↔group regular assignments
 
 ## Volunteer Tracking
@@ -21,11 +23,11 @@ Full create/read/update/delete for all entities via TypeScript API routes:
 
 ## Eventbrite Integration
 
-Sync routes in [routes/eventbrite.ts](../../routes/eventbrite.ts):
+Sync routes in [routes/eventbrite.ts](../../backend/routes/eventbrite.ts):
 
 - **Session sync**: matches Eventbrite events to groups by `EventbriteSeriesID`; creates missing sessions
-- **Attendee sync**: fetches attendees for upcoming sessions; creates profiles, entries, and consent records; tags `#Duplicate` when same name + different email detected
-- **Nightly update** (`POST /api/eventbrite/nightly-update`): full run — session sync → attendee sync → stats refresh → backup export → cache warmup; returns human-readable summary for email notification
+- **[Attendee sync](eventbrite.md#nightly-sync)** resolves the Profile and Entry and processes consent for each booking. Profile stats flag possible duplicates.
+- **Nightly update** (`POST /api/eventbrite/nightly-update`): full run — session sync → attendee sync including consent → stats refresh → backup export → cache warmup; returns human-readable summary for email notification
 - **Azure Logic App** triggers nightly update daily at 05:30 UTC via `X-Api-Key` auth
 
 ## Session Taxonomy
@@ -46,7 +48,7 @@ Email templates are rows of the SharePoint *Templates* list (Title, Context, Sub
 
 ## Nightly Backup Export
 
-`POST /api/backup/export-all` exports all lists + taxonomy + schema to `Backups/` in the Shared Documents library as JSON. SHA-256 diff check skips unchanged files. Also runs as the final step of the nightly Eventbrite sync.
+`POST /api/backup/export-all` exports the [listed data sets](../api.md), taxonomy and schema to `Backups/` in the Shared Documents library as JSON. SHA-256 diff check skips unchanged files. The nightly update also runs this export. It includes Records and States but omits Decisions and Logins. Recovering the JSON files alone cannot restore the decision history.
 
 Project documents live in `Projects/{slug}/` on the Documents library drive (`sharePoint.libraries.documents`, same as `Backups/`). Subfolders are supported. `GET /api/projects/:key/attachments` returns a `DocsTreeNode[]` tree (folders + files with slug URLs). Files are served to the public at `GET /projects/:key/docs/{slug-path}` (recursive mirror of `Projects/{key}/`; no SharePoint login; 6h server / 24h browser cache). Governance PDFs use `/docs/*.pdf` only. Renaming a project key (`PATCH`) moves the drive folder to `Projects/{newKey}/` before updating the list item (409 if the destination folder already exists).
 

@@ -1,4 +1,5 @@
 import express, { Request, Response, Router } from 'express';
+import { validateEditFields } from '../middleware/validate-edit-fields';
 /// <reference path="../types/express-session.d.ts" />
 import { groupsRepository } from '../services/repositories/groups-repository';
 import { sessionsRepository } from '../services/repositories/sessions-repository';
@@ -348,7 +349,7 @@ router.get('/groups/:key', async (req: Request, res: Response) => {
   }
 });
 
-router.patch('/groups/:key', async (req: Request, res: Response) => {
+router.patch('/groups/:key', validateEditFields('displayName', 'description', 'eventbriteSeriesId', 'key'), async (req: Request, res: Response) => {
   try {
     const key = String(req.params.key).toLowerCase();
     const { displayName, description, eventbriteSeriesId, key: newKeyRaw } = req.body;

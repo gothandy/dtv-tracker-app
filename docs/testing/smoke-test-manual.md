@@ -27,7 +27,7 @@ A fast human-run sanity check after any non-trivial change. Not a substitute for
 ## 4. Session list + session detail (2 min)
 
 - [ ] Sessions page loads; cards show group name, date, stats
-- [ ] Open a recent past session → entries load with badges (booking, consent, member icons)
+- [ ] Open a recent past session → entries load with badges (booking and consent icons, no membership badge)
 - [ ] Stats header shows correct registrations and hours count
 
 ## 5. One reversible write (2 min)

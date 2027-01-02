@@ -1,0 +1,9 @@
+{
+  "name": "Parking Permit",
+  "start": {},
+  "end": { "requiredFor": ["Valid"] },
+  "notes": {
+    "label": "Vehicle registrations (one per line)",
+    "requiredFor": ["Submit", "Valid"]
+  }
+}
