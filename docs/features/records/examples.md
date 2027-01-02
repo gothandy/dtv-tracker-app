@@ -30,16 +30,16 @@ Bea accepts the responsibilities on the form on 5 December. DTV confirms admissi
 | Date | Record ID | State | Start | End |
 | --- | --- | --- | --- | --- |
 | 3 Dec | 201 | Invite | — | — |
-| 5 Dec | 201 | Accept | — | — |
-| 7 Dec | 201 | Approve | 7 Dec | — |
+| 5 Dec | 201 | Apply | — | — |
+| 7 Dec | 201 | Admit | 7 Dec | — |
 | 12 Dec | 201 | End | 7 Dec | 12 Dec |
 | 1 Feb | 202 | Invite | — | — |
-| 4 Feb | 202 | Accept | — | — |
-| 6 Feb | 202 | Approve | 6 Feb | — |
+| 4 Feb | 202 | Apply | — | — |
+| 6 Feb | 202 | Admit | 6 Feb | — |
 
 Bea sent notice of resignation to the trustees on 12 December. Record 201 preserves the first period. Bea was a member on 10 December, outside membership on 15 December and a member again on 7 February. For an ordinary written resolution first circulated on 5 February, later approval on 6 February does not qualify Bea for that resolution.
 
-If Bea declines an invitation, record Decline. If the trustees refuse an application, record Refuse and follow the [constitutional procedure](../records.md#charity-membership) outside Tracker. Neither outcome establishes a membership period. A fall in hours alone never changes Approve to End.
+If Bea declines an invitation, record Decline. If the trustees refuse an application, record Refuse and follow the [constitutional procedure](../records.md#charity-membership) outside Tracker. Neither outcome establishes a membership period. A fall in hours alone never changes Admit to End.
 
 ## First Aid
 

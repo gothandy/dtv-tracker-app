@@ -59,11 +59,13 @@ DTV’s stated practice is to invite volunteers who meet the current threshold o
 | State | Display | Event to record |
 | --- | --- | --- |
 | Invite | Invited | DTV sent an invitation. |
-| Accept | Accepted | The volunteer submitted the application agreeing to membership and its duties. Approval is pending. |
 | Decline | Declined | The volunteer declined the invitation. |
-| Approve | Approved | DTV confirmed admission. Set Start to the effective date of membership. |
-| Refuse | Refused | Trustees refused the application. Handle reasons and appeals outside Tracker. If the appeal results in admission, record Approve on this item. |
+| Apply | Applied | The volunteer submitted the form agreeing to membership and its duties. Admission is pending. |
+| Admit | Admitted | DTV confirmed admission. Set Start to the effective date of membership. |
+| Refuse | Refused | Trustees refused the application. Handle reasons and appeals outside Tracker. If the appeal results in admission, record Admit on this item. |
 | End | Ended | Membership ceased under clause 9(4). Preserve Start and record the effective cessation date in End. |
+
+**Pending challenges.** Keep Refuse during an appeal. The applicant remains a non-member unless admitted. A proposed removal leaves the existing membership in force while the member makes representations. Record End only when membership actually ceases. Neither process needs an intermediate State or a change to the membership dates.
 
 **Dates and history.** Date records the event or decision shown by the State. Keep Start and End empty before admission. A subsequent End preserves the original admission date. Rejoining starts another Record. Correct a mistaken entry on its original ID. Look across all membership periods on the Profile, including ended ones. A pending application or refusal confers no membership.
 
@@ -91,7 +93,7 @@ These are the 33 target States. Each row lists choices, with no required order. 
 | Photo Consent | Accept, Decline | Unused |
 | Newsletter Consent | Invite, Accept, Decline | Unused |
 | Facebook Group | Invite, Accept, Decline | Unused |
-| Charity Membership | Invite, Accept, Decline, Approve, Refuse, End | Effective admission and cessation. Rejoining starts a new Record. |
+| Charity Membership | Invite, Decline, Apply, Admit, Refuse, End | Effective admission and cessation. Rejoining starts a new Record. |
 | First Aid Certificate | Valid | Issued if known, expires. Date is when staff checked the certificate. |
 | Discount Card | Invite, Accept, Decline, Valid | Card validity. Accept can precede issue. |
 | Parking Permit | Invite, Accept, Decline, Valid | Permit validity. Accept can precede issue. |

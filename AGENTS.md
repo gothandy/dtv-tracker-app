@@ -168,7 +168,7 @@ Profiles 1:N Records
 
 ### Membership Rules
 
-Follow the [Charity Membership specification](docs/features/records.md#charity-membership). Accept records the volunteer’s application. Approve establishes a membership period. End records cessation. Hours alone cannot change membership.
+Follow the [Charity Membership specification](docs/features/records.md#charity-membership). Apply records the volunteer’s application. Admit establishes a membership period. End records cessation. Hours alone cannot change membership.
 
 - **MEMBER badge** belongs on Profiles only. Determine membership from the effective periods. Keep Sessions and Entries free of membership badges.
 - **CARD badge**: discount card status — green if Accepted, orange if Invited (`cardStatus`)

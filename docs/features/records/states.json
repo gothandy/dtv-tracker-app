@@ -172,19 +172,6 @@
     }
   },
   {
-    "Title": "Charity Membership Accept",
-    "RecordType": "Charity Membership",
-    "Name": "Accept",
-    "Config": {
-      "display": {
-        "stateDate": {
-          "label": "Accepted",
-          "style": "Info"
-        }
-      }
-    }
-  },
-  {
     "Title": "Charity Membership Decline",
     "RecordType": "Charity Membership",
     "Name": "Decline",
@@ -198,13 +185,26 @@
     }
   },
   {
-    "Title": "Charity Membership Approve",
+    "Title": "Charity Membership Apply",
     "RecordType": "Charity Membership",
-    "Name": "Approve",
+    "Name": "Apply",
     "Config": {
       "display": {
         "stateDate": {
-          "label": "Approved",
+          "label": "Applied",
+          "style": "Info"
+        }
+      }
+    }
+  },
+  {
+    "Title": "Charity Membership Admit",
+    "RecordType": "Charity Membership",
+    "Name": "Admit",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Admitted",
           "style": "Active"
         }
       }
