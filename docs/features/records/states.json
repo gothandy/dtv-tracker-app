@@ -276,6 +276,19 @@
     }
   },
   {
+    "Title": "Parking Permit Submit",
+    "RecordType": "Parking Permit",
+    "Name": "Submit",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Submitted",
+          "style": "Info"
+        }
+      }
+    }
+  },
+  {
     "Title": "Parking Permit Valid",
     "RecordType": "Parking Permit",
     "Name": "Valid",
@@ -332,6 +345,19 @@
     }
   },
   {
+    "Title": "Discount Card Ready",
+    "RecordType": "Discount Card",
+    "Name": "Ready",
+    "Config": {
+      "display": {
+        "stateDate": {
+          "label": "Ready to collect",
+          "style": "Info"
+        }
+      }
+    }
+  },
+  {
     "Title": "Discount Card Valid",
     "RecordType": "Discount Card",
     "Name": "Valid",
@@ -345,10 +371,6 @@
           "label": "Expired",
           "style": "Warn"
         }
-      },
-      "entryIcon": {
-        "name": "Discount Card",
-        "logic": "Between"
       }
     }
   },
@@ -448,6 +470,10 @@
           "label": "Completed",
           "style": "Active"
         }
+      },
+      "entryIcon": {
+        "name": "DofE",
+        "logic": "Between"
       }
     }
   },
@@ -461,6 +487,10 @@
           "label": "Submitted",
           "style": "Info"
         }
+      },
+      "entryIcon": {
+        "name": "DofE",
+        "logic": "Between"
       }
     }
   }

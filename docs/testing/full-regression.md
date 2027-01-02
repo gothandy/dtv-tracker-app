@@ -154,6 +154,9 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 - [ ] Visual checkmark updates immediately
 
 ### H9a. Entry card icons
+- [ ] Check the [four Record indicators](../features/records.md#session-and-entry-indicators) in Session, Entry, recent and Profile history views. Show No Photo and No Consent independently and together, including on past sessions without a future booking. Check that staff can distinguish refusal from missing consent.
+- [ ] Verify certificate and DofE coverage before, on and after both boundaries. A DofE request has no badge. Complete and Submit preserve it for sessions within the window.
+- [ ] Verify a current benefit and pending renewal are both accessible on the Profile. Check Ready to collect and submitted permit registrations. No benefit icons appear on Entries.
 - [ ] Volunteer with an accompanying adult set on their entry → Child icon shown in session entry list
 - [ ] Volunteer with no accompanying adult → no Child icon
 - [ ] Volunteer whose profile has any computed warnings (e.g. Possible Duplicate, No Consent) → Profile Warning badge shown in session entry list
@@ -166,7 +169,7 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 - [ ] Green flash on success, red on error
 - [ ] Notes debounced 500ms
 - [ ] Label picker buttons toggle label strings in `Labels` field (CSR, Late, DigLead, FirstAider)
-- [ ] FirstAider button only enabled when profile has a valid first aid cert (`profile.stats.isFirstAider`)
+- [ ] FirstAider on duty is a separate Entry label. Check certification against the session date.
 - [ ] Icon updates in entry card immediately after save
 - [ ] **Check In** can save Edit Entry (e.g. tick Checked In or a label) without touching Cancel Booking
 - [ ] A checked-in entry with the Hours box cleared saves as 0 hours (no "Hours must be a non-negative number")
@@ -710,7 +713,7 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 
 ### L5. SVG badge icons
 - [ ] Member badge appears on current member Profiles only. Verify absence on Session and Entry views, including recent and past entries.
-- [ ] Card: green receipt (Accepted) / orange (Invited)
+- [ ] No Discount Card or Parking Permit icon on Session or Entry views
 - [ ] Group: green people — shown for group/company profiles
 - [ ] Tooltips on hover
 - [ ] Present on: volunteers, session detail, profile detail, entry detail

@@ -165,7 +165,7 @@ This is a **many-to-many junction table** that creates the relationship between:
 | **MatchName** | MatchName | Single line of text | No | - | Lowercase name for Eventbrite matching |
 | **User** | User | Single line of text | No | - | DTV Entra ID username (e.g. andrew.davies@dtv.org.uk) |
 | **IsGroup** | IsGroup | Yes/No | No | No | Flag indicating if this is a group profile |
-| **Stats** | Stats | Multiple lines of text | No | - | Pre-computed JSON: `{ "hoursByFY": { "FY2025": N }, "sessionsByFY": { "FY2025": N }, "sessionIds": [N, ...], "isMember": bool, "cardStatus": "Accepted"\|"Invited"\|null, "isFirstAider": bool, "noPhoto": bool }` |
+| **Stats** | Stats | Multiple lines of text | No | - | Pre-computed JSON: `{ "hoursByFY": { "FY2025": N }, "sessionsByFY": { "FY2025": N }, "sessionIds": [N, ...], "isMember": bool, "cardStatus": "Ready", "isFirstAider": bool, "noPhoto": bool }` |
 | **Modified** | Modified | Date and Time | Auto | - | Last modified timestamp (read-only) |
 | **Created** | Created | Date and Time | Auto | - | Creation timestamp (read-only) |
 
@@ -175,7 +175,7 @@ The `Stats` JSON field caches values derived from the Entries and Records lists 
 - **sessionsByFY**: dictionary of session count per financial year
 - **sessionIds**: ordered list of session IDs the volunteer has attended; `sessionIds[0]` is their first-ever session (used to derive `isNew`)
 - **isMember** reports membership today from [approved periods](features/records.md#charity-membership). Apply records an application only.
-- **cardStatus**: discount card status — "Accepted", "Invited", or null
+- **cardStatus**: latest Discount Card State or null. Use individual Records for overlapping benefits on the Profile
 - **isFirstAider**: true if the profile holds a valid (non-expired) First Aid Certificate record
 - **noPhoto** is true when the current Photo Consent answer is missing or declined.
 

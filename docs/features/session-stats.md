@@ -95,7 +95,7 @@ Profile Stats feed into session stats via the `new` count. They are stored on ea
   "repeatGroupIds":   [3, 5, 7, 12],
   "linkedProfileIds": [42],
   "isMember":      true,
-  "cardStatus":    "Accepted",
+  "cardStatus":    "Ready",
   "isFirstAider":  true,
   "noPhoto":       false,
   "warnings":      [{ "text": "Possible Duplicate", "url": "..." }]
@@ -113,7 +113,7 @@ Profile Stats feed into session stats via the `new` count. They are stored on ea
 | `isMember` | an approved membership period covers today. Use the underlying periods for historical enquiries |
 | `cardStatus` | latest Discount Card State |
 | `isFirstAider` | has a verified First Aid Certificate covering today, including its expiry day |
-| `isDofE` | has an approved DofE participation window covering today |
+| `isDofE` | has a DofE participation window covering today, including completed and submitted awards |
 | `noPhoto` | latest Photo Consent is missing or declined |
 | `warnings` | computed warnings shown on profile (Duplicate, MatchNameError, ChildNoAdult, NoConsent) |
 

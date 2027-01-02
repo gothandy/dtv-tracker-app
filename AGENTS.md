@@ -171,7 +171,7 @@ Profiles 1:N Records
 Follow the [Charity Membership specification](docs/features/records.md#charity-membership). Apply records the volunteer’s application. Admit establishes a membership period. End records cessation. Hours alone cannot change membership.
 
 - **MEMBER badge** belongs on Profiles only. Determine membership from the effective periods. Keep Sessions and Entries free of membership badges.
-- **CARD badge**: discount card status — green if Accepted, orange if Invited (`cardStatus`)
+- **[Session and Entry indicators](docs/features/records.md#session-and-entry-indicators)** show No Photo, No Consent, First Aid and DofE from Records. Check benefits on the Profile.
 - **Hours bands**: the boundaries are always 0, 15 and 30, and each band includes its lower boundary (15h is 15h+, 30h is 30h+): 0h, more than 0 and under 15h, 15h up to under 30h, 30h+. Bands can be combined (e.g. 15h+). Defined once in [types/hours.ts](types/hours.ts) (`HOURS_FILTERS`, `hoursInView`); never write `> 15` or `> 30`.
 
 ---
