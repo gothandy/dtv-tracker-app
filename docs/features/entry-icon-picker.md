@@ -41,7 +41,6 @@ The component renders a read-only icon summary above the buttons. The parent com
 
 | Icon | Source | Notes |
 |------|--------|-------|
-| Charity Member | `profile.isMember` | If a group entry ever has isMember=true, a warning should be raised |
 | Benefits Card | `profile.cardStatus === 'Accepted'` | |
 | Card Invited | `profile.cardStatus === 'Invited'` | Orange variant |
 | Group / Company | `profile.isGroup` | |
