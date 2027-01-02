@@ -241,7 +241,8 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 - [ ] Change State on an existing item and confirm. The same ID shows the saved State and Date. Cancelling leaves the item unchanged.
 - [ ] Add a renewed card or certificate. Verify both IDs remain available, the Profile shows the latest item and session icons respect each period. Check the [worked examples](../features/records/examples.md).
 - [ ] Select individual items for Records CSV. Verify Date, Start, End, Subtype and multiline Notes. Check the Tools summary separately.
-- [ ] Inspect Decisions in SharePoint. Add, change State and correct Notes on the same test Record. Check each entry points to that ID and captures the resulting State and Date with Source Tracker. The correction preserves Date. Earlier entries remain unchanged.
+- [ ] Add an item and change its State. Check both Decisions point to the same Record ID with the resulting State, Date and Source Tracker. Correct only Notes, Subtype or period dates. Expect no additional Decision and no change to Date.
+- [ ] Remove and readmit a Charity Member. Verify the original ID, latest State and membership icon. Verify a First Aid certificate with a Date different from its issue and expiry dates. Passing expiry changes the display without a Decision.
 - [ ] Confirm twice on the same day. Both genuine submissions have separate audit references. Cancelling or saving an unchanged correction adds nothing.
 - [ ] Edit Record shows Notes; a saved note shows again on reopening Edit, and clearing it saves empty
 
@@ -255,9 +256,9 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 - [ ] Tick Privacy only → Submit enabled; submit → Privacy Consent: Accepted, Photo Consent: Declined
 - [ ] Tick both → submit → both Accepted
 - [ ] Return to profile → record chips show the updated State and today's date
-- [ ] `POST /api/profiles/:id/consent` — `{ privacyConsent: true, photoConsent: false }` → 200
+- [ ] Submit a [complete consent request](../api.md) with Privacy true and Photo false. Expect 200. Check the [worked example](../features/records/examples.md#consent) for reconfirmation, withdrawal, reacceptance and new terms. Verify stable IDs for each Type and version, including across email changes. Start and End stay blank.
 - [ ] `POST /api/profiles/:id/consent` — `{ privacyConsent: false }` → 400 (privacy required)
-- [ ] **Entry detail consent button** (Check In / Admin): visible when volunteer has no Privacy Consent record; hidden once they have an Accepted record
+- [ ] **Entry detail consent button** (Check In / Admin): visible when the latest Privacy Consent is missing or declined, hidden on Accept
 - [ ] Entry detail consent button: clicking navigates to `/profiles/:slug/consent`
 - [ ] **Self-Service**: consent button visible on own entry detail when no privacy consent signed
 - [ ] Self-Service: clicking navigates to `/profiles/:slug/consent`; can submit successfully
@@ -367,8 +368,7 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 ### H25. Eventbrite sync — attendees
 - [ ] Admin → "Fetch New Attendees"
 - [ ] `POST /api/eventbrite/sync-attendees`
-- [ ] Shows "X sessions, Y new profiles, Z new entries, W consent records"
-- [ ] Creates profiles, entries, upserts consent records; new entries have `EventbriteAttendeeID` set in SharePoint
+- [ ] Check the counts of sessions, new profiles, new entries and cancellations. New entries have EventbriteAttendeeID set. Neither Fetch New Attendees nor Session Refresh writes consent.
 - [ ] Newly synced entry shows Eventbrite icon on session detail (driven by `EventbriteAttendeeID`, not Notes tag)
 - [ ] Two attendees with same name but different emails → two separate profiles created; profile-level "Possible Duplicate" warning badge appears on entry cards (no `#Duplicate` Notes tag)
 - [ ] Attendee name AND email both match an existing profile → same profile reused (email checked against all profile emails, not just the first)
@@ -379,11 +379,11 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 - [ ] Transient Eventbrite 502 during fetch is retried; persistent 502 shows a short unavailable message (no HTML dump)
 - [ ] Triggering sync while one is already running returns 409 "Sync already in progress" (second request rejected immediately)
 
-### H25b. Eventbrite backfill
-- [ ] `POST /api/eventbrite/backfill-attendee-ids` (admin/api-key auth)
-- [ ] Returns `{ updated: N, skipped: M }` — entries updated with `EventbriteAttendeeID`
-- [ ] After backfill, existing Eventbrite entries show the Eventbrite icon (no manual stats or Notes tag needed)
-- [ ] Running a second time: all entries already have ID set → returns `{ updated: 0, skipped: ... }`
+### H25b. Eventbrite consent
+- [ ] Run Sync Consent independently. Check the counts for sessions, new Profiles, created and updated Records and unmatched bookings. No Entries are created.
+- [ ] Check a missing Entry uses the Profile matcher. Conflicting links are skipped. The attendee address supplies the evidence.
+- [ ] Give two sessions bookings in reverse time order. Verify Privacy and Photo separately, including two answers on one day. Only newer answers advance Date. Replaying adds no Records or Decisions.
+- [ ] Check Run All and the nightly update perform event, attendee and consent sync in that order.
 
 ### H26. Nightly update (scheduled)
 - [ ] `POST /api/eventbrite/nightly-update` with `X-Api-Key` header

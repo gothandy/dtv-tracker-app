@@ -96,7 +96,7 @@ Volunteer profiles contain PII (name, email). Listing and export are restricted 
 
 ## Records
 
-[Records](features/records.md) hold personal data. General Record editing is Admin-only. The consent form uses its own endpoint and permissions.
+[Records](features/records.md) hold personal data. General Record editing is Admin-only. The consent form uses its own endpoint and permissions. Send `privacyConsent: true`, a boolean `photoConsent`, the selected Profile `email`, current `terms` and a UUID `submissionId`. Reuse the UUID only for a retry of that submission. See [consent](features/records.md#consent) for item identity and [audit rules](features/records.md#decisions-and-audit) for the distinction between decisions and metadata corrections.
 
 | Endpoint | Method | Access | Description |
 |---|---|---|---|

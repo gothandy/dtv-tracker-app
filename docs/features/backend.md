@@ -8,7 +8,9 @@ Full create/read/update/delete for all entities via TypeScript API routes:
 - **Sessions** — events linked to a group; date required; hours and registrations calculated from entries
 - **Entries** — volunteer↔session junction; check-in (`Checked`), `Hours`, `Count`, `Notes` (hashtags)
 - **Profiles** — volunteer records; `Email` comma-separated for multi-address matching
-- **Records** — consents and governance items per profile (Privacy, Photo, Newsletter, Membership, Discount Card)
+- **[Records](records.md)** hold individual items and their latest decision for each Profile.
+- **States** supply each Record's Type, saved State name and display rules.
+- **Decisions** preserve the audit for staff in SharePoint. Runtime views and imports use Records and States alone.
 - **Regulars** — profile↔group regular assignments
 
 ## Volunteer Tracking
@@ -21,11 +23,12 @@ Full create/read/update/delete for all entities via TypeScript API routes:
 
 ## Eventbrite Integration
 
-Sync routes in [routes/eventbrite.ts](../../routes/eventbrite.ts):
+Sync routes in [routes/eventbrite.ts](../../backend/routes/eventbrite.ts):
 
 - **Session sync**: matches Eventbrite events to groups by `EventbriteSeriesID`; creates missing sessions
-- **Attendee sync**: fetches attendees for upcoming sessions; creates profiles, entries, and consent records; tags `#Duplicate` when same name + different email detected
-- **Nightly update** (`POST /api/eventbrite/nightly-update`): full run — session sync → attendee sync → stats refresh → backup export → cache warmup; returns human-readable summary for email notification
+- **Attendee sync** matches Profiles and creates Entries. Profile stats flag possible duplicates.
+- **[Consent sync](eventbrite.md#nightly-sync)** fetches bookings independently and applies answers across sessions in booking order.
+- **Nightly update** (`POST /api/eventbrite/nightly-update`): full run — session sync → attendee sync → consent sync → stats refresh → backup export → cache warmup; returns human-readable summary for email notification
 - **Azure Logic App** triggers nightly update daily at 05:30 UTC via `X-Api-Key` auth
 
 ## Session Taxonomy
