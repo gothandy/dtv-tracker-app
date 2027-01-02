@@ -13,6 +13,8 @@ it('uses End inclusively for period labels, never for an ordinary State', () => 
   expect(recordDisplay(permit, end, end)).toEqual({ label: 'Valid until', style: 'active', displayDate: end })
   expect(recordDisplay(permit, end, '2027-01-01')).toEqual({ label: 'Expired', style: 'warn', displayDate: end })
   expect(recordDisplay(invited, end, '2027-01-01')).toEqual({ label: 'Invited', style: 'info' })
+  const missingEnd = recordDisplay(permit, undefined, end)
+  expect(recordDateText({ ...missingEnd, date: '2026-01-01' })).toBe('1 Jan 2026')
   expect(dateLabel(permit)).toBe('Date')
   expect(dateLabel(invited)).toBe('Invited')
 })

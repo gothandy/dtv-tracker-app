@@ -1,5 +1,5 @@
 import { SharePointRecord } from '../../types/sharepoint';
-import { currentRecords, recordStateName, recordType } from './records';
+import { currentRecords, membershipOn, recordStateName, recordType } from './records';
 
 export interface RecordFlags {
   isMember: boolean;
@@ -13,22 +13,22 @@ export interface RecordFlags {
 /** Current and Missing rules use the latest State. Between checks all relevant periods. */
 export function recordFlags(profileRecords: SharePointRecord[], day: string): RecordFlags {
   const current = currentRecords(profileRecords);
-  const matches = (name: string, logic: 'Missing' | 'Current') => current.some(r => {
+  const matches = (name: string) => current.some(r => {
     const icon = r.State?.config?.entryIcon;
-    return icon?.name === name && icon.logic === logic;
+    return icon?.name === name && icon.logic === 'Missing';
   });
   const card = current.find(r => recordType(r) === 'Discount Card');
   return {
-    isMember: matches('Member', 'Current'),
+    isMember: membershipOn(profileRecords, day).isMember,
     cardStatus: card ? recordStateName(card) || null : null,
     isFirstAider: between(profileRecords, day, 'First Aid'),
-    noPhoto: !matches('Media', 'Missing'),
-    hasPrivacyConsent: matches('Privacy', 'Missing'),
+    noPhoto: !matches('Media'),
+    hasPrivacyConsent: matches('Privacy'),
     isDofE: between(profileRecords, day, 'DofE'),
   };
 }
 
-/** Entry icons use today's consent and membership, and the session's calendar day for periods. */
+/** Entry icons use current consent, and the session's calendar day for periods. */
 export function entryRecordFlags(records: SharePointRecord[], sessionDate: string) {
   const day = sessionDate.slice(0, 10);
   const flags = recordFlags(records, day);
@@ -42,13 +42,18 @@ export function entryRecordFlags(records: SharePointRecord[], sessionDate: strin
 }
 
 export function hasValidCard(records: SharePointRecord[], day: string): boolean {
-  return between(records, day, 'Discount Card');
+  return !!day && records.some(r => recordType(r) === 'Discount Card' &&
+    recordStateName(r) === 'Valid' && coversDay(r, day));
+}
+
+function coversDay(record: SharePointRecord, day: string): boolean {
+  return !!record.End && day <= record.End.slice(0, 10) && (!record.Start || day >= record.Start.slice(0, 10));
 }
 
 function between(records: SharePointRecord[], day: string, name: string): boolean {
   return !!day && records.some(r => {
     const icon = r.State?.config?.entryIcon;
     return icon?.name === name && icon.logic === 'Between' &&
-      !!r.End && day <= r.End.slice(0, 10) && (!r.Start || day >= r.Start.slice(0, 10));
+      (name !== 'DofE' || !!r.Start) && coversDay(r, day);
   });
 }

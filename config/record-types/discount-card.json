@@ -2,6 +2,6 @@
   "name": "Discount Card",
   "start": {},
   "end": {
-    "required": true
+    "requiredFor": ["Valid"]
   }
 }

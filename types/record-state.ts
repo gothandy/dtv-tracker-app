@@ -1,3 +1,5 @@
+import { RULE_STATES } from './record-types';
+
 interface Variant {
   label: string;
   style?: string;
@@ -28,7 +30,7 @@ export function recordDisplay(state: RecordState, end: string | undefined, onDat
   return {
     label: variant?.label || state.name,
     style: variant?.style ? STYLES[variant.style] : undefined,
-    displayDate: useEnd ? end || '' : undefined,
+    displayDate: useEnd && end ? end : undefined,
   };
 }
 
@@ -56,4 +58,35 @@ export function recordDateText(record: { displayDate?: string; date?: string }):
   if (!day) return '';
   const date = new Date(day);
   return Number.isNaN(date.getTime()) ? '' : shortDate.format(date);
+}
+
+/** Both the API and the list use UK days, the original instant and finally the item ID. */
+export function compareRecordDates(
+  a: { id: number; date?: string; decisionTime?: number },
+  b: { id: number; date?: string; decisionTime?: number },
+): number {
+  const dayA = a.date?.slice(0, 10) ?? '';
+  const dayB = b.date?.slice(0, 10) ?? '';
+  if (dayA !== dayB) return dayA < dayB ? -1 : 1;
+  return (a.decisionTime ?? 0) - (b.decisionTime ?? 0) || a.id - b.id;
+}
+
+/** Check one Profile's admission periods. A meeting on a boundary day needs evidence of timing. */
+export function membershipStanding(records: { type: string; stateName: string; start?: string; end?: string }[], day: string) {
+  let active = 0;
+  let needsReview = false;
+  for (const record of records) {
+    if (record.type !== RULE_STATES.member.type) continue;
+    const state = record.stateName;
+    if (state !== RULE_STATES.member.name && state !== 'End') continue;
+    const start = record.start?.slice(0, 10);
+    const end = record.end?.slice(0, 10);
+    if (!start || (state === 'End' && !end) || (end && end < start)) {
+      needsReview = true;
+      continue;
+    }
+    if (day === start || day === end) needsReview = true;
+    if (day >= start && (!end || day < end)) active++;
+  }
+  return { isMember: active > 0, needsReview: needsReview || active > 1 };
 }

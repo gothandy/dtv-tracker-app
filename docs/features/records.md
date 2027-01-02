@@ -37,6 +37,8 @@ A certificate that expires on 31 March still has the saved State **Valid** on 1 
 
 **Add** creates an item. **Edit** saves the selected item in place. A correction fixes the saved facts. A State change records what happened to that item. Both retain its ID. Staff can choose any State configured for the Type, including when entering an outcome directly. There is no required sequence or Previous field. Confirm a State change before saving. Cancel leaves the item untouched.
 
+Use **Add** for a rejoining member. Changing an ended membership through **Edit** corrects the original item. Confirm the correction and check the decision date and admission date before saving.
+
 ## Charity Membership
 
 **Purpose.** Answer “Who was a member on this date?” for charity governance, including general meetings. Keep the history of each membership period. Tracker records outcomes. It does not decide applications, conduct appeals, count votes or send constitutional notices.
@@ -118,7 +120,7 @@ Each State appears once in the selector. Preselect it if it is the only option. 
 | State with one display label | Show the configured label and Date. Keep the saved action name in the selector. |
 | State with an expiry display | Use the beforeEnd label and style through End, then afterEnd. Show End. When End is missing, use Date for display. Compare UK calendar dates. |
 | Membership | Use the approved periods for Profile membership and dated enquiries. Omit membership badges from Sessions and Entries. |
-| Benefits | Answer questions from the Profile. Show a Discount Card ready for collection prominently, including during renewal. Show active and pending Parking Permits with their registrations. |
+| Benefits | Answer questions from the Profile. Show a Discount Card ready for collection prominently, including during renewal. Show active and pending Parking Permits together. Show registrations on chips for staff who can edit Records. An acceptance without registrations shows that details are outstanding. |
 
 ### Session and Entry indicators
 

@@ -27,7 +27,7 @@ export type RecordTypeName = typeof RECORD_TYPE_NAMES[number];
  */
 export const RULE_STATES = {
   /** Charity Membership: a member. */
-  member: { type: 'Charity Membership', name: 'Accept' },
+  member: { type: 'Charity Membership', name: 'Admit' },
   /** Photo Consent: given (otherwise No Photo). */
   photoConsent: { type: 'Photo Consent', name: 'Accept' },
   /** Privacy Consent: given (otherwise No Consent before a booking). */

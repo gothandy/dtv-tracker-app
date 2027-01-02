@@ -24,6 +24,7 @@
         v-for="r in current"
         :key="r.id"
         :record="r"
+        :detail="permitDetail(r)"
         :disabled="!allowEdit"
         @click="allowEdit && openEdit(r)"
       />
@@ -47,7 +48,8 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { isCurrentRecord } from '../../utils/currentRecord'
+import { ukToday } from '../../../../types/uk-date'
+import { profileSummary } from '../../utils/currentRecord'
 import type { RecordResponse } from '../../../../types/api-responses'
 import type { RecordState } from '../../../../types/record-state'
 import RecordChip from '../records/RecordChip.vue'
@@ -71,7 +73,13 @@ const props = withDefaults(defineProps<{
   states: () => [],
 })
 
-const current = computed(() => props.records.filter(r => isCurrentRecord(props.records, r)))
+const current = computed(() => profileSummary(props.records, ukToday()))
+
+function permitDetail(record: RecordResponse) {
+  if (record.type !== 'Parking Permit') return
+  if (record.stateName === 'Accept' && !record.notes?.trim()) return 'Awaiting registrations'
+  if (props.allowEdit) return record.notes?.split(/\r?\n/).map(line => line.trim()).filter(Boolean).join(' · ')
+}
 
 const emit = defineEmits<{
   addRecord: [payload: RecordFormValues]

@@ -1,4 +1,4 @@
-import { sampleStates } from '../../types/sample-record-states'
+import { sampleStates as targetStates } from '../../types/sample-record-states'
 import { describe, it, expect } from 'vitest'
 import { buildProfileStats, buildSessionLookups, findLinkedProfileIds, findPossibleDuplicates } from './profile-stats'
 
@@ -11,7 +11,7 @@ const sessions = buildSessionLookups([
 const entry = (sessionId: number, hours: number, extra: Record<string, unknown> = {}) =>
   ({ ID: sessionId * 100, SessionLookupId: sessionId, ProfileLookupId: 10, Hours: hours, ...extra }) as any
 const record = (type: string, status: string, date?: string) =>
-  ({ ID: Math.random(), ProfileLookupId: 10, State: sampleStates.find(s => s.type === type && s.name === status), End: date, Date: date }) as any
+  ({ ID: Math.random(), ProfileLookupId: 10, State: targetStates.find(s => s.type === type && s.name === status), End: date, Date: date }) as any
 
 function build(overrides: Partial<Parameters<typeof buildProfileStats>[0]> = {}) {
   return buildProfileStats({
@@ -39,7 +39,7 @@ describe('buildProfileStats', () => {
 
   it('works out the badges from Records', () => {
     const stats = build({ records: [
-      record('Charity Membership', 'Accept'),
+      { ...record('Charity Membership', 'Admit'), Start: '2025-01-01' },
       record('Discount Card', 'Invite'),
       record('First Aid Certificate', 'Valid', '2027-01-01'),
       record('Photo Consent', 'Accept'),

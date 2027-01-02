@@ -8,20 +8,20 @@ const certificate = { type: 'First Aid Certificate', state: 'Valid', date, ...in
 describe('Record form', () => {
   it('shows periods on agreements and dated items, and defaults Notes on minimal configurations', () => {
     expect(RECORD_TYPE_NAMES.filter(t => recordFormOptions(t).end)).toEqual([
-      'Privacy Consent', 'Photo Consent', 'Discount Card', 'Parking Permit', 'First Aid Certificate', 'DofE',
+      'Privacy Consent', 'Photo Consent', 'Charity Membership', 'Discount Card', 'Parking Permit', 'First Aid Certificate', 'DofE',
     ])
     expect(recordFormOptions('First Aid Certificate').notes.multiline).toBe(true)
     expect(recordFormOptions('DofE').notes.multiline).toBe(false)
-    expect(recordFormOptions('Parking Permit').notes.multiline).toBe(false)
+    expect(recordFormOptions('Parking Permit').notes.multiline).toBe(true)
     expect(recordFormOptions('Newsletter Consent').notes.label).toBe('Notes')
     for (const type of ['Privacy Consent', 'Photo Consent'] as const) {
       expect(recordFormOptions(type).notes).toMatchObject({ label: 'Email', multiline: false })
       expect(recordFormOptions(type).subtype).toMatchObject({ label: 'Terms', choices: ['v1.0'] })
       expect(initialDetails(type, date).subtype).toBe('v1.0')
     }
-    expect(recordFormOptions('Parking Permit').notes.label).toBe('Vehicle Registration')
+    expect(recordFormOptions('Parking Permit').notes.label).toBe('Vehicle registrations (one per line)')
     expect(recordFormOptions('Discount Card').subtype).toBeUndefined()
-    expect(recordFormError({ ...certificate, type: 'Discount Card', state: 'Invite' })).toBe('End is required.')
+    expect(recordFormError({ ...certificate, type: 'Discount Card', state: 'Invite' })).toBe('')
   })
 
   it('allows free text, an unknown issue date and an inclusive one-day certificate', () => {
@@ -39,11 +39,34 @@ describe('Record form', () => {
   })
 
   it('moves the DofE cohort on September 1 and restricts levels', () => {
-    expect(initialDetails('DofE', '2026-08-31')).toMatchObject({ start: '2025-09-01', end: '2026-08-31' })
+    expect(initialDetails('DofE', '2026-08-31', 'Approve')).toMatchObject({ start: '2025-09-01', end: '2026-08-31' })
     const award = { type: 'DofE', date, state: 'Request', ...initialDetails('DofE', date) }
-    expect(award).toMatchObject({ start: date, end: '2027-08-31' })
+    expect(award).toMatchObject({ start: '', end: '' })
+    expect(initialDetails('DofE', date, 'Approve')).toMatchObject({ start: date, end: '2027-08-31' })
     expect(recordFormError(award)).toBe('Level is required.')
     expect(recordFormError({ ...award, subtype: 'Other' })).not.toBe('')
     for (const subtype of ['Bronze', 'Silver', 'Gold']) expect(recordFormError({ ...award, subtype })).toBe('')
   })
+})
+
+it('requires effective membership dates only at admission and cessation', () => {
+  const type = 'Charity Membership'
+  const item = { type, date, ...initialDetails(type, date), state: 'Apply' }
+  expect(recordFormError(item)).toBe('')
+  expect(recordFormError({ ...item, start: date })).toContain('not available')
+  expect(recordFormError({ ...item, state: 'Admit' })).toContain('Start is required')
+  expect(recordFormError({ ...item, state: 'End', start: date })).toContain('End is required')
+  expect(recordFormError({ ...item, state: 'End', start: date, end: date })).toBe('')
+})
+
+it('accepts pending registrations and one or two lines for submission', () => {
+  const type = 'Parking Permit'
+  const item = { type, date, ...initialDetails(type, date), state: 'Accept' }
+  expect(recordFormError(item)).toBe('')
+  item.state = 'Submit'
+  expect(recordFormError(item)).toContain('required')
+  expect(recordFormError({ ...item, notes: 'AB12 CDE' })).toBe('')
+  expect(recordFormError({ ...item, notes: 'AB12 CDE\r\nXY34 ZZZ' })).toBe('')
+  expect(recordFormError({ ...item, notes: 'one\ntwo\nthree' })).toContain('two')
+  expect(recordFormError({ ...item, state: 'Valid', notes: 'AB12 CDE' })).toContain('End')
 })

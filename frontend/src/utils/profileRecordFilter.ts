@@ -2,7 +2,7 @@ import type { ProfileResponse } from '../../../types/api-responses'
 import { matchesProfileRecordFilter, NO_RECORD } from '../../../types/profile-record-filter'
 import { RECORD_TYPE_NAMES } from '../../../types/record-types'
 
-const STATE_ORDER = ['Invite', 'Accept', 'Decline', 'Valid', 'Remove']
+const STATE_ORDER = ['Invite', 'Accept', 'Decline', 'Apply', 'Admit', 'Refuse', 'End', 'Ready', 'Valid', 'Request', 'Approve', 'Complete', 'Submit', 'Redeem']
 const TYPE_ORDER: string[] = [...RECORD_TYPE_NAMES]
 
 function byOrder(order: string[]) {

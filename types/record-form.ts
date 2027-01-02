@@ -20,6 +20,8 @@ export const currentConsentTerms = privacyConsent.subtype.choices[0]
 interface Field {
   label?: string
   required?: boolean
+  states?: string[]
+  requiredFor?: string[]
 }
 
 interface TypeOptions {
@@ -35,19 +37,24 @@ const options: TypeOptions[] = [
   bikeParkWales, charityMembership, discountCard, dofe, facebookGroup, firstAidCertificate, newsletterConsent, parkingPermit, photoConsent, privacyConsent,
 ]
 
-export function recordFormOptions(type: string) {
+export function recordFormOptions(type: string, state?: string) {
   const config = options.find(o => o.name === type)
+  function period(field: Field | undefined, label: string) {
+    if (!field || (state !== undefined && field.states && !field.states.includes(state))) return undefined
+    return { label, ...field, required: field.required || field.requiredFor?.includes(state ?? '') }
+  }
   return {
-    start: config?.start && { label: 'Start', ...config.start },
-    end: config?.end && { label: 'End', ...config.end },
+    start: period(config?.start, 'Start'),
+    end: period(config?.end, 'End'),
     subtype: config?.subtype && { label: 'Subtype', ...config.subtype },
-    notes: { label: 'Notes', multiline: true, ...config?.notes },
+    notes: { label: 'Notes', multiline: true, ...config?.notes, required: config?.notes?.required || config?.notes?.requiredFor?.includes(state ?? '') },
     periodDefault: config?.periodDefault,
   }
 }
 
-export function initialDetails(type: string, today: string) {
-  const cohort = recordFormOptions(type).periodDefault === 'september-year'
+export function initialDetails(type: string, today: string, state = '') {
+  const fields = recordFormOptions(type, state)
+  const cohort = fields.start && fields.periodDefault === 'september-year'
   const year = Number(today.slice(0, 4)) - (today.slice(5, 7) < '09' ? 1 : 0)
   return {
     start: cohort ? year + '-09-01' : '',
@@ -64,9 +71,10 @@ export type SubtypeSource = { type: string; subtype?: string }
 
 export function recordFormError(form: RecordFormValues): string {
   if (!form.type || !form.state || !form.date) return 'Choose a type, state and date.'
-  const fields = recordFormOptions(form.type)
+  const fields = recordFormOptions(form.type, form.state)
   for (const key of ['date', 'start', 'end'] as const) {
     const day = form[key]
+    if (day && key !== 'date' && !fields[key]) return (key === 'start' ? 'Start' : 'End') + ' is not available for ' + form.state
     if (day && (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(Date.parse(day)) ||
       new Date(day).toISOString().slice(0, 10) !== day)) return 'Invalid ' + (key === 'date' ? 'Date' : fields[key]?.label ?? key)
   }
@@ -77,6 +85,9 @@ export function recordFormError(form: RecordFormValues): string {
   }
   if (fields.start && fields.end && form.start && form.end && form.start > form.end) {
     return fields.start.label + ' must be on or before ' + fields.end.label + '.'
+  }
+  if (form.type === 'Parking Permit' && form.notes.split(/\r\n?|\n/).filter(line => line.trim()).length > 2) {
+    return 'Enter up to two vehicle registrations, one per line.'
   }
   const choices = fields.subtype?.choices
   if (choices && form.subtype && !choices.includes(form.subtype)) return 'Choose a listed value.'
