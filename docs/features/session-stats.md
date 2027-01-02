@@ -110,10 +110,11 @@ Profile Stats feed into session stats via the `new` count. They are stored on ea
 | `regularGroupIds` | group IDs where the volunteer is listed as a Regular |
 | `repeatGroupIds` | group IDs where the volunteer has any non-cancelled attendance (stored; not used for per-viewer flags) |
 | `linkedProfileIds` | other profile IDs sharing the same email address |
-| `isMember` | has an Accepted Charity Membership record |
-| `cardStatus` | Discount Card record status |
-| `isFirstAider` | has a valid (not-yet-expired) First Aid Certificate record |
-| `noPhoto` | no Accepted Photo Consent record |
+| `isMember` | latest Charity Membership State is Accept |
+| `cardStatus` | latest Discount Card State |
+| `isFirstAider` | has a verified First Aid Certificate covering today, including its expiry day |
+| `isDofE` | has an approved DofE participation window covering today |
+| `noPhoto` | latest Photo Consent is missing or declined |
 | `warnings` | computed warnings shown on profile (Duplicate, MatchNameError, ChildNoAdult, NoConsent) |
 
 ### Profile Stats update paths

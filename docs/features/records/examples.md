@@ -4,31 +4,32 @@ These examples use fictional volunteers and UK calendar dates. Apply the [Record
 
 ## Consent
 
-Alex first accepts Photo Consent on 1 January and confirms it again on 6 May. Both answers concern the same email and terms. Each line below shows the result immediately after processing that event. The Privacy answer is handled separately.
+Alex answers Photo Consent. Privacy has its own Record. Each row below shows the result after one event. Start and End stay blank throughout.
 
-| Event | Record ID | State | Date | Start | End | New Decision and Source |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 Jan · Eventbrite signup | 101 | Accept | 1 Jan | 1 Jan | — | Accept · Eventbrite |
-| 6 May · Tracker form | 101 | Accept | 6 May | 1 Jan | — | Accept · Tracker |
-| 7 May · same January ticket fetched again | 101 | Accept | 6 May | 1 Jan | — | None |
-| 8 May · staff record a withdrawal in Tracker | 101 | Decline | 8 May | 1 Jan | 8 May | Decline · Tracker |
-| 10 May · new Eventbrite booking with acceptance | 102 | Accept | 10 May | 10 May | — | Accept · Eventbrite |
+| Event | Record ID | Terms | State | Date | Decision added |
+| --- | --- | --- | --- | --- | --- |
+| 1 Jan · Eventbrite booking | 101 | v1.0 | Accept | 1 Jan | Accept · Eventbrite |
+| 6 May · Tracker form with a different Profile address | 101 | v1.0 | Accept | 6 May | Accept · Tracker |
+| 7 May · January ticket fetched again | 101 | v1.0 | Accept | 6 May | None |
+| 8 May · withdrawal recorded by staff | 101 | v1.0 | Decline | 8 May | Decline · Tracker |
+| 10 May · new Eventbrite acceptance | 101 | v1.0 | Accept | 10 May | Accept · Eventbrite |
+| 1 Jun · hypothetical response to revised wording | 102 | v2.0 | Decline | 1 Jun | Decline · Tracker |
 
-After 6 May, the Record alone shows both the first and latest acceptance. After withdrawal, the same Record shows when consent began and ended. The three Decisions linked to 101 still show the intervening confirmation on 6 May. The media warning applies immediately on withdrawal, including on earlier sessions. Reacceptance leaves 101 closed.
+On 8 May the media warning applies immediately, including on earlier sessions. On 10 May the latest answer permits photos again. On 1 June the newer refusal takes precedence even though 101 still says Accept. The first acceptance is visible in the audit if captured. The Record alone gives the latest answer for its version.
 
-If Alex instead confirms on 6 May using a different address or accepting revised terms, save a new agreement with that submission's Email and Terms. Editing Alex's Profile address alone has no effect on the January agreement.
+If Alex's first answer had been Decline, create 101 with Decline and the response Date. A later acceptance of those terms updates 101. Never manufacture an acceptance or withdrawal date from a missing answer.
 
 ## Charity Membership
 
-Bea is invited on 3 December, accepts on 5 December and leaves on 12 December. The same membership item moves from Invite to Accept to Remove. The member icon appears on acceptance and clears on removal. The summary after removal shows Removed. A new invitation in February is another item. Bea is still not a member until she accepts it.
+Bea's Record 201 moves from Invite on 3 December to Accept on 5 December and Remove on 12 December. In February Bea rejoins. Staff can record Accept directly on 201. All four decisions refer to 201. Only Accept shows the member icon.
 
-Suppose an Admin records Bea's acceptance in Tracker as 4 December by mistake and corrects it to 5 December while Bea is a member. Tracker updates the same Record and appends an Accept entry dated 5 December. Both entries show Source `Tracker`. The audit rows alone cannot tell us whether Bea confirmed again or an Admin corrected the date. Tracker uses 5 December from the Record even if neither audit entry is available.
+If staff correct the acceptance Date, keep 201 and append the corrected State and Date. Correcting a typo in Notes alone keeps Date unchanged and adds no Decision.
 
 ## First Aid
 
-Alex's certificate expires on 31 December 2026. Store the qualification in Subtype and the printed expiry in End. Start can be unknown. Show **Valid until 31 December 2026** through that day and **Expired 31 December 2026** from 1 January. In SharePoint, filter the certificate items by End to find those expiring in the next six weeks.
+Staff check Alex's certificate on 10 January 2026. Save Valid with Date 10 January and append one Decision. The certificate expires on 31 December 2026. Store the qualification in Subtype and the printed expiry in End. Start can be unknown. Show **Valid until 31 December 2026** through that day and **Expired 31 December 2026** from 1 January. In SharePoint, filter the certificate items by End to find those expiring in the next six weeks.
 
-A renewal creates another certificate. Check the certificate covering the session date even when a later certificate exists. Holding a valid qualification and being assigned as the session's First Aider are separate facts.
+Expiry adds no Decision. Correcting a miscopied expiry changes End alone. A renewal creates another certificate with its own verification. Check the certificate covering the session date even when a later certificate exists. Holding a valid qualification and being assigned as the session's First Aider are separate facts.
 
 ## Yearly benefits
 

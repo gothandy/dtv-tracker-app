@@ -260,10 +260,10 @@ Each row in `Lists/Records` represents one item belonging to a Profile. See [Rec
 | Profile | Lookup to Profiles | Volunteer who owns this item. Graph field `ProfileLookupId` |
 | State | Lookup to States | Current State and its Type. Graph field `StateLookupId` |
 | Date | Date and Time | Timestamp of the decision establishing or reconfirming the saved State. Compare instants and display the UK calendar day |
-| Start | Date only | First applicable day where known. First acceptance for a consent agreement |
-| End | Date only | Last valid day for expiry-based items. Withdrawal date for consent |
+| Start | Date only | First applicable day where known. Unused for Privacy and Photo Consent |
+| End | Date only | Last applicable day, inclusive. Unused for Privacy and Photo Consent |
 | Subtype | Single line of text | Classification such as certificate name or DofE level. Terms version for Privacy and Photo Consent |
-| Notes | Multiple lines of text | Plain text, append changes off. Up to 255 characters in the form. Privacy and Photo Consent use a single-line Email control for the submission address |
+| Notes | Multiple lines of text | Plain text, append changes off. Up to 255 characters in the form. The current Privacy and Photo forms label this Email. See [submission evidence](features/records.md#terms-and-email) |
 | Created, Modified | System timestamps | When SharePoint created and last changed the row |
 
 A Profile may have several items of one Type. State, Date, Start and End describe different facts. The Type comes from the State lookup. Date remains part of the model even for an item with both period dates.
@@ -285,7 +285,7 @@ The [reference definitions](features/records/states.json) show Config as an obje
 
 ## 6c. Decisions List
 
-**Audit only.** Tracker appends an entry to `Lists/Decisions` for each new Record, reconfirmation, State change or saved correction. Staff investigate directly in SharePoint. Tracker derives the item's facts from [Records and States](features/records.md#decisions-and-audit) alone. It never uses Decisions to determine what to display, save or import.
+**Audit only.** Tracker appends an entry to `Lists/Decisions` for each initial decision, reconfirmation, State change or correction to State or Date. An edit confined to Start, End, Subtype or Notes adds no Decision. Staff investigate directly in SharePoint. Tracker derives the item's facts from [Records and States](features/records.md#decisions-and-audit) alone. It never uses Decisions to determine what to display, save or import.
 
 | Field | SharePoint type | Meaning |
 | --- | --- | --- |
@@ -295,7 +295,7 @@ The [reference definitions](features/records/states.json) show Config as an obje
 | Date | Date and Time | Required. The Record's decision Date after this save, which may precede SharePoint Created |
 | Source | Single line of text | `Tracker` for changes made in Tracker, including corrections. `Eventbrite` for Eventbrite answers. Direct SharePoint entries can leave this blank |
 
-Use the linked Record for Terms and Email. SharePoint supplies Created and Created By automatically. Neither identifies the submission source. Keep Eventbrite retry information outside this list.
+The linked consent Record identifies the terms version. This schema does not preserve the address of each response. SharePoint supplies Created and Created By automatically. Neither identifies the submission source. Keep Eventbrite retry information outside this list.
 
 ### Checking and recovering an audit write
 
