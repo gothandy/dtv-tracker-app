@@ -85,7 +85,7 @@ The [SharePoint schema](../sharepoint-schema.md#6-records-list) defines storage.
 
 ## Decisions and periods by Type
 
-These are the 33 target States. Each row lists choices, with no required order. A blank period has no universal meaning.
+These are the 35 target States. Each row lists choices, with no required order. A blank period has no universal meaning.
 
 | Type | State choices | Meaning of Start and End |
 | --- | --- | --- |
@@ -95,17 +95,17 @@ These are the 33 target States. Each row lists choices, with no required order. 
 | Facebook Group | Invite, Accept, Decline | Unused |
 | Charity Membership | Invite, Decline, Apply, Admit, Refuse, End | Effective admission and cessation. Rejoining starts a new Record. |
 | First Aid Certificate | Valid | Issued if known, expires. Date is when staff checked the certificate. |
-| Discount Card | Invite, Accept, Decline, Valid | Card validity. Accept can precede issue. |
-| Parking Permit | Invite, Accept, Decline, Valid | Permit validity. Accept can precede issue. |
+| Discount Card | Invite, Accept, Decline, Ready, Valid | Card validity. Ready means available to collect. Valid follows collection. |
+| Parking Permit | Invite, Accept, Decline, Submit, Valid | Camera system coverage from the effective date to 31 March. Submit means registrations sent. Valid means confirmed. |
 | Bike Park Wales | Invite, Accept, Decline, Redeem | Unused |
-| DofE | Request, Approve, Complete, Submit | Participation window. Reaching End never marks the award Complete. |
+| DofE | Request, Approve, Complete, Submit | Participation window from approval onwards. Request has no active dates. Complete and Submit retain the window. |
 
 ## State configuration
 
 Each State appears once in the selector. Preselect it if it is the only option. Save the action name through the lookup, for example **Approve**, and use the configured wording on chips. The options for a Type do not depend on the item's previous State.
 
 - `display.stateDate` supplies the label and style for a State that displays Date.
-- `display.beforeEnd` and `display.afterEnd` are two presentations of a single State. Store both on the same States row. Types using these variants expose Start and End and require End in every State.
+- `display.beforeEnd` and `display.afterEnd` are two presentations of a single State. Store both on the same States row. Require End for an expiry display. A DofE request does not establish a participation period.
 - `entryIcon` belongs to the State. Its logic is `Missing` for consent warnings or `Between` for an applicable period. If there is no rule, the State contributes no icon.
 - The display styles are Active, Info and Warn. With no style set, use the default appearance.
 
@@ -113,13 +113,29 @@ Each State appears once in the selector. Preselect it if it is the only option. 
 
 | View | Rule |
 | --- | --- |
-| Profile chip, Profile filter or Tools summary | Use the latest item for that Profile and Type by Date, comparing full timestamps and breaking exact ties by higher ID. An undated item sorts earliest. Keep earlier items available. |
+| Profile chip, Profile filter or Tools summary | Use the latest item for that Profile and Type by Date, comparing full timestamps and breaking exact ties by higher ID. An undated item sorts earliest. Keep earlier items available. For benefits, show any current entitlement alongside pending renewal details on the Profile. |
 | Records list and its CSV | Show individual items. Download the visible selection in list order with Name, Email, Type, State, Date, Start, End, Subtype and Notes. The Tools summary keeps one result per Profile and Type. |
 | State with one display label | Show the configured label and Date. Keep the saved action name in the selector. |
 | State with an expiry display | Use the beforeEnd label and style through End, then afterEnd. Show End. When End is missing, use Date for display. Compare UK calendar dates. |
 | Membership | Use the approved periods for Profile membership and dated enquiries. Omit membership badges from Sessions and Entries. |
-| Consent icons | Use current standing even when viewing an earlier session. Warn when Privacy or Photo consent is missing or declined. Keep missing and declined media consent distinguishable. |
-| First Aid, Discount Card and DofE period icons | Check all relevant items in the configured State on the session date. Include both boundary days. An unknown Start imposes no lower bound. A pending renewal must not hide a still-valid item. |
+| Benefits | Answer questions from the Profile. Show a Discount Card ready for collection prominently, including during renewal. Show active and pending Parking Permits with their registrations. |
+
+### Session and Entry indicators
+
+Show four Record indicators to staff running sessions. Two call for immediate action. Two identify individuals for the session date. Apply the same rules to session lists, entry details, recent entries and Profile session histories. Keep warning labels explicit so staff can tell what action to take without opening a Profile or interpreting a generic warning.
+
+| Indicator | When to show | What staff need to know |
+| --- | --- | --- |
+| No Photo | Latest Photo Consent missing or declined | Manage photography and photo use accordingly. Surface the warning wherever staff can connect a volunteer to session photos. |
+| No Consent | Latest Privacy Consent missing or declined | Check the response and follow up where appropriate. Offer the form when consent is missing. No automatic participation or deletion policy is implied. |
+| First Aid | Any verified certificate covers the session date | Identify trained volunteers. The separate First Aider on duty label records who was assigned. |
+| DofE | Any established award participation window covers the session date | Identify participants even after the award is completed or the report submitted. |
+
+Use current consent even on historic sessions. Distinguish an explicit refusal from an absent answer in the detail. If both permissions are missing, show both warnings. Do not depend on cached warnings for future bookings.
+
+For the two date checks include both boundary days. An unknown certificate Start imposes no lower bound. DofE requires a recorded participation window. Neither completion nor report submission automatically changes its dates.
+
+Membership, benefits and invitations have no session indicators. Keep independent Entry information such as Child, Dig Lead, Regular, Eventbrite and First Aider on duty.
 
 See [worked examples](records/examples.md) for renewals, date boundaries and changes of answer.
 

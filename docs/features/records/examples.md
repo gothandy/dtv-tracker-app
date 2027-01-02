@@ -49,15 +49,11 @@ Expiry adds no Decision. Correcting a miscopied expiry changes End alone. A rene
 
 ## Yearly benefits
 
-Alex's current Discount Card expires on 31 March. Alex accepts next year's card on 5 March. The new item can have planned dates while in Accept. Staff record Valid when the card is usable, setting the actual Start to 8 April. The newer acceptance can appear on the Profile while the old card still covers sessions.
+Alex's current Discount Card expires on 31 March. Alex requests the next card on 5 March and it is ready to collect on 20 March. Show Ready to collect on the Profile alongside the existing valid card. Record Valid on collection with the actual validity dates.
 
-| Session | Discount Card icon | Reason |
-| --- | --- | --- |
-| 31 March | Yes | Last valid day of the previous card |
-| 1 to 7 April | No | Neither card covers these dates |
-| 8 April | Yes | First valid day of the new card |
+A Parking Permit covers up to two vehicles. Keep one Record per volunteer per permit year and put each registration on a separate line in Notes. Accept with no registration means details are outstanding. Use Submit when registrations go to the parking administrator and Valid when camera access is confirmed. A permit effective from 1 November runs until the following 31 March. There is no pass to collect. For a vehicle change update the same item and retain its expiry. Show the renewal alongside the existing permit on the Profile.
 
-A Parking Permit also has one Record per cycle. Its Notes can hold the vehicle registration. It has no Discount Card icon. For both Types, allow staff to record acceptance before issue. Their form definitions require End even for an invitation.
+Neither benefit appears as an Entry icon.
 
 ## One-off benefits
 
@@ -67,6 +63,6 @@ Cal accepts a Bike Park Wales pass directly, without recording an invitation. St
 
 For a Bronze award, put Bronze in Subtype and the volunteer's eDofE ID in Notes. Request, Approve, Complete and Submit describe one award. Submit means the assessor's report was submitted. The date of each saved State is independent of the participation window.
 
-The default window runs from 1 September to 31 August of the following year. Staff can override it. While the State is Approve, show **Participation ends** through End and **Participation ended** afterwards, with the same End date. Reaching End does not mark the award Complete. Request, Complete and Submit show Date.
+Leave the participation dates blank at Request. At approval the suggested window runs from 1 September to 31 August of the following year. Staff can override it. While the State is Approve, show **Participation ends** through End and **Participation ended** afterwards, with the same End date. Reaching End does not mark the award Complete. Request, Complete and Submit show Date.
 
-The entry badge indicates possible participation on that day. A saved session tag records what staff confirmed. When Alex starts Silver, add another award. Bronze and its details remain available.
+If Alex completes Bronze in March and staff submit the report in April, the badge still appears on February entries. Use the recorded participation window until staff change it. The badge alone does not prove that the hours counted towards the award. When Alex starts Silver, add another award. Bronze and its details remain available.

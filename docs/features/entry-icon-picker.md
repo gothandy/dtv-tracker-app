@@ -35,20 +35,22 @@ The button is always shown and acts as a simple yes/no toggle for the `FirstAide
 
 ## Icon summary
 
+Follow the [four Record indicators](records.md#session-and-entry-indicators). They are derived from Records. The picker edits only Entry details.
+
 The component renders a read-only icon summary above the buttons. The parent computes the icon list via `iconsForEntry()` and passes it as the `summary` prop. The summary updates live as the user toggles labels and the child button.
 
 > **Note:** The icons displayed on `EntryCard` (entry list rows) must mirror this summary table. Any addition here should be reflected there.
 
 | Icon | Source | Notes |
 |------|--------|-------|
-| Benefits Card | `profile.cardStatus === 'Accepted'` | |
-| Card Invited | `profile.cardStatus === 'Invited'` | Orange variant |
 | Group / Company | `profile.isGroup` | |
 | Profile Warning | `profile.hasProfileWarning` | Red |
 | Child | `accompanyingAdultId !== null` | Reflects current dropdown selection, not a label |
 | Eventbrite | `entry.eventbriteAttendeeId` | |
 | New | `entry.isNew` | Profile's first-ever session |
-| No Photo | `profile.noPhoto` | GDPR — always reflects current consent status |
+| No Photo | Latest Photo Consent missing or declined | Current even on historic entries |
+| No Consent | Latest Privacy Consent missing or declined | Independent of Profile warnings and No Photo |
+| DofE | Session date within participation dates | Includes completed and submitted awards |
 | Regular | `labels.includes('Regular')` | Set by session refresh, not the picker |
 | First Aider (On Duty) | `labels.includes('FirstAider')` | Green |
 | First Aider (Certified) | `isFirstAiderAvailable && !labels.includes('FirstAider')` | Subdued; based on valid cert for session date |
