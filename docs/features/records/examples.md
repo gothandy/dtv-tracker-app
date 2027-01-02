@@ -25,9 +25,19 @@ Suppose Tracker already holds the 8 May Decline on 101 when the 1 January bookin
 
 ## Charity Membership
 
-Bea's Record 201 moves from Invite on 3 December to Accept on 5 December and Remove on 12 December. In February Bea rejoins. Staff can record Accept directly on 201. All four decisions refer to 201. Only Accept shows the member icon.
+Bea leaves in December and rejoins in February. Each row shows the result after that decision.
 
-If staff correct the acceptance Date, keep 201 and append the corrected State and Date. Correcting a typo in Notes alone keeps Date unchanged and adds no Decision.
+| Date | Record ID | State | Member icon |
+| --- | --- | --- | --- |
+| 3 Dec | 201 | Invite | No |
+| 5 Dec | 201 | Accept | Yes |
+| 12 Dec | 201 | Remove | No |
+| 1 Feb | 202 | Invite | No |
+| 4 Feb | 202 | Accept | Yes |
+
+Record 201 remains Remove dated 12 December. Record 202 shows Accept dated 4 February. Start and End stay blank on both. If Bea rejoins without an invitation, create 202 directly with Accept.
+
+If staff correct the February acceptance Date, keep 202 and append the corrected State and Date. Correcting a typo in Notes alone keeps Date unchanged and adds no Decision.
 
 ## First Aid
 
