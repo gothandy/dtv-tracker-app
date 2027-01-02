@@ -127,7 +127,7 @@ Compare the booking instant with Date on the matching Profile, consent Type and 
 
 **Eventbrite alone checks for an existing Decision** by Record ID, State lookup ID, decision timestamp and Source `Eventbrite`. Compare equivalent timestamps as the same instant. A Tracker entry cannot stand in for an Eventbrite answer. Two identical Eventbrite answers for that item at the exact same instant are indistinguishable. Different answers at the same instant are distinct evidence, but neither proves it is newer. Flag the conflict for review and retain the existing Record.
 
-Check this key on every retry, including after a failed audit write. Protect concurrent inserts using a stable unique reference for the same key. If the audit check fails, report an unconfirmed write for retry. Never treat a failed read as proof of absence. No booking ID is needed on Records or Decisions. The attendee ID still links the booking to an Entry.
+Check this key on every retry, including after a failed audit write. An occasional duplicate from overlapping runs is harmless if all four values match. Leave it in the audit. It cannot change the Record or count as a separate confirmation. If the audit check fails, report an unconfirmed write for retry. Never treat a failed read as proof of absence. No booking ID is needed on Records or Decisions. The attendee ID still links the booking to an Entry.
 
 ## Decisions and audit
 

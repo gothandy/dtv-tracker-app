@@ -289,7 +289,7 @@ The [reference definitions](features/records/states.json) show Config as an obje
 
 | Field | SharePoint type | Meaning |
 | --- | --- | --- |
-| Title | Built-in single line of text | Indexed with unique values enforced. Tracker assigns a fresh reference per decision and reuses it for retries. Eventbrite requires the same reference for repeated imports of the same [audit key](features/records.md#eventbrite-submissions). Optional for direct entry |
+| Title | Built-in single line of text | Indexed with unique values enforced. Tracker assigns a fresh reference per write and reuses it for targeted retries. Eventbrite checks the [audit fields](features/records.md#eventbrite-submissions) when importing again. Optional for direct entry |
 | Record | Single lookup to Records → ID | Required. The item to which this decision applies |
 | State | Single lookup to States → Title | Required. State at the time of this decision, which may differ from the current Record |
 | Date | Date and Time | Required. Original decision timestamp, including for late Eventbrite evidence |
