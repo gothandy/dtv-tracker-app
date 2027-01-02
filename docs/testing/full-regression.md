@@ -206,16 +206,18 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 
 ### H16. Delete profile
 - [ ] Profile detail → Delete button (only shown if profile has no entries)
-- [ ] Transfer button hidden when profile has no entries, and on an Admin's own profile
+- [ ] Transfer button hidden on an Admin’s own Profile
 - [ ] `DELETE /api/profiles/:slug`
 - [ ] Redirects to volunteers listing
 
 ### H17. Transfer profile
-- [ ] Profile detail → "Transfer" button → only visible when profile has entries
+- [ ] Admin can transfer another Profile, including one with Records but no Entries
 - [ ] Search target → select → confirm
 - [ ] `POST /api/profiles/:slug/transfer` — `{ targetProfileId, deleteAfter? }`
-- [ ] Entries and regulars transferred (duplicates skipped); every Record transferred
+- [ ] Check every Entry and Record moves to the target. Duplicate Regulars for the same Group are skipped. Check for overlapping session Entries.
 - [ ] A Record added directly in SharePoint just before a Transfer is moved too, and Delete refuses a Profile with a Record added that way (both read Entries, Regulars and Records fresh, not from the cache)
+- [ ] Simulate a new Record arriving during Transfer with source deletion selected. Verify the source remains until all links are safely transferred. Test a failed write and retry.
+- [ ] After Transfer compare the Profile chip, Tools export and entry flags for an older acceptance with a higher ID and a newer withdrawal on the same day.
 - [ ] Redirects to target profile (new ID-appended slug)
 
 ### H18. Inline hours editing (profile detail)
@@ -383,6 +385,7 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 - [ ] Run Sync Consent independently. Check the counts for sessions, new Profiles, created and updated Records and unmatched bookings. No Entries are created.
 - [ ] Check a missing Entry uses the Profile matcher. Conflicting links are skipped. The attendee address supplies the evidence.
 - [ ] Give two sessions bookings in reverse time order. Verify Privacy and Photo separately, including two answers on one day. Only newer answers advance Date. Replaying adds no Records or Decisions.
+- [ ] Check an unrecognised answer cannot manufacture a withdrawal. Verify stored Profile warnings after standalone Sync Consent and Run All.
 - [ ] Check Run All and the nightly update perform event, attendee and consent sync in that order.
 
 ### H26. Nightly update (scheduled)
@@ -497,7 +500,7 @@ Run on the preview (https://preview.tracker.dtv.org.uk) or locally with `npm run
 - [ ] Files written to `Backups/` folder in Shared Documents on the Tracker site
 - [ ] Unchanged files are skipped (SHA-256 diff check) — re-running immediately results in 0 updated files
 - [ ] API key auth: `POST /api/backup/export-all` with valid `X-Api-Key` succeeds without session
-- [ ] Backup runs automatically as last step of nightly `POST /api/eventbrite/nightly-update`; result included in summary email
+- [ ] Backup runs automatically during the nightly `POST /api/eventbrite/nightly-update`; result included in summary email
 
 ---
 

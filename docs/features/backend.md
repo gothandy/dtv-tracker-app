@@ -49,7 +49,7 @@ Email templates are rows of the SharePoint *Templates* list (Title, Context, Sub
 
 ## Nightly Backup Export
 
-`POST /api/backup/export-all` exports all lists + taxonomy + schema to `Backups/` in the Shared Documents library as JSON. SHA-256 diff check skips unchanged files. Also runs as the final step of the nightly Eventbrite sync.
+`POST /api/backup/export-all` exports the [listed data sets](../api.md), taxonomy and schema to `Backups/` in the Shared Documents library as JSON. SHA-256 diff check skips unchanged files. The nightly update also runs this export. It includes Records and States but omits Decisions and Logins. Recovering the JSON files alone cannot restore the decision history.
 
 Project documents live in `Projects/{slug}/` on the Documents library drive (`sharePoint.libraries.documents`, same as `Backups/`). Subfolders are supported. `GET /api/projects/:key/attachments` returns a `DocsTreeNode[]` tree (folders + files with slug URLs). Files are served to the public at `GET /projects/:key/docs/{slug-path}` (recursive mirror of `Projects/{key}/`; no SharePoint login; 6h server / 24h browser cache). Governance PDFs use `/docs/*.pdf` only. Renaming a project key (`PATCH`) moves the drive folder to `Projects/{newKey}/` before updating the list item (409 if the destination folder already exists).
 
