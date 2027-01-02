@@ -28,7 +28,7 @@ export function recordDisplay(state: RecordState, end: string | undefined, onDat
   return {
     label: variant?.label || state.name,
     style: variant?.style ? STYLES[variant.style] : undefined,
-    displayDate: useEnd ? end || '' : undefined,
+    displayDate: useEnd && end ? end : undefined,
   };
 }
 
@@ -56,4 +56,15 @@ export function recordDateText(record: { displayDate?: string; date?: string }):
   if (!day) return '';
   const date = new Date(day);
   return Number.isNaN(date.getTime()) ? '' : shortDate.format(date);
+}
+
+/** Both the API and the list use UK days, the original instant and finally the item ID. */
+export function compareRecordDates(
+  a: { id: number; date?: string; decisionTime?: number },
+  b: { id: number; date?: string; decisionTime?: number },
+): number {
+  const dayA = a.date?.slice(0, 10) ?? '';
+  const dayB = b.date?.slice(0, 10) ?? '';
+  if (dayA !== dayB) return dayA < dayB ? -1 : 1;
+  return (a.decisionTime ?? 0) - (b.decisionTime ?? 0) || a.id - b.id;
 }

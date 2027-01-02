@@ -69,13 +69,16 @@ export function prepareRecordSave(
   if (typeof fields === 'string') return fields;
   if (target.intent !== 'add') {
     if (body.state !== undefined && target.record.State?.id !== state.id) fields.StateLookupId = state.id;
-    if (date !== recordDay(target.record.Date)) fields.Date = date;
     if (target.intent === 'correction' && !['state', 'date', 'start', 'end', 'subtype', 'notes'].some(key => body[key] !== undefined)) {
       return 'No valid fields to update';
     }
   }
-  // A correction on the same calendar day must not truncate the original instant.
-  const savedDate = existing?.Date && !fields.Date ? existing.Date : date;
+  // Preserve the exact instant on corrections. A new action today gets its own time.
+  const now = new Date();
+  let savedDate = date;
+  if (existing?.Date && date === recordDay(existing.Date)) savedDate = existing.Date;
+  if (target.intent !== 'correction' && date === ukDate(now)) savedDate = now.toISOString();
+  if (existing && savedDate !== existing.Date) fields.Date = savedDate;
   return { ...target, fields, state, date: savedDate };
 }
 
@@ -99,12 +102,7 @@ export function prepareRecordEdit(
     if (body.state === 'Decline') body = { ...body, end: body.date };
     else if (body.end) return 'An open consent cannot have an End date.';
   }
-  const save = prepareRecordSave({ intent, record }, body, states);
-  if (typeof save !== 'string' && intent === 'decision' && isConsentType(record.State?.type)) {
-    const now = new Date();
-    if (body.date === ukDate(now)) save.fields.Date = save.date = now.toISOString();
-  }
-  return save;
+  return prepareRecordSave({ intent, record }, body, states);
 }
 
 /** Match only the current agreement. The collection form supplies the submission
@@ -122,8 +120,6 @@ export function prepareConsentSave(
   if (typeof change === 'string') return change;
   const target: Target = change.record ? { intent: 'decision', record: change.record } : { intent: 'add', profileId };
   const save = prepareRecordSave(target, change.body, states);
-  const now = new Date();
-  if (!instant && date === ukDate(now)) instant = now.toISOString();
   if (typeof save !== 'string' && instant) {
     save.date = instant;
     if (save.intent === 'decision') save.fields.Date = instant;
@@ -145,6 +141,8 @@ export async function saveRecord(save: RecordSave, source: DecisionSource = 'Tra
     else if (save.intent === 'correction') return save.record;
     saved = { ...save.record, ...fields, State: state };
   }
+  // Only a decision or a correction to its State or Date belongs in the audit.
+  if (save.intent === 'correction' && fields.StateLookupId === undefined && fields.Date === undefined) return saved;
   await logDecision(saved.ID, state.id, date, source);
   return saved;
 }

@@ -130,7 +130,18 @@ describe('Record save intent', () => {
     expect(plan.intent).toBe('correction')
     await saveRecord(plan)
     expect(recordsRepository.update).toHaveBeenCalledWith(7, { Notes: '' })
-    expect(logDecision).toHaveBeenCalledExactlyOnceWith(7, 3, award.Date, 'Tracker')
+    expect(logDecision).not.toHaveBeenCalled()
+  })
+
+  it('corrects certificate details without creating another verification', async () => {
+    const cert = { ...record(8, 10, 'Valid', '2026-03-01T10:30:00Z'), End: '2027-03-01' }
+    const plan = valid(prepareRecordEdit(cert, {
+      date: '2026-03-01', start: '2026-02-01', end: '2027-02-01', subtype: 'Outdoor',
+    }, states))
+    expect(await saveRecord(plan)).toMatchObject({
+      ID: 8, Date: cert.Date, Start: '2026-02-01', End: '2027-02-01', Subtype: 'Outdoor',
+    })
+    expect(logDecision).not.toHaveBeenCalled()
   })
 
   it('audits the corrected date, keeping the same State', async () => {
@@ -152,6 +163,24 @@ describe('Record save intent', () => {
     await expect(saveRecord(add)).rejects.toThrow('Create failed')
     await expect(saveRecord(valid(prepareRecordEdit(award, { notes: 'Corrected' }, states)))).rejects.toThrow('Update failed')
     expect(logDecision).not.toHaveBeenCalled()
+  })
+
+  it('uses the actual instant for a new action on the current UK day and preserves it on correction', async () => {
+    vi.useFakeTimers()
+    try {
+      const instant = '2026-07-01T23:45:00.000Z'
+      vi.setSystemTime(new Date(instant))
+      const item = { ...award, Date: '2026-07-01T23:10:00Z' }
+      const today = '2026-07-02'
+      const saved = await saveRecord(valid(prepareRecordEdit(item, { intent: 'decision', date: today }, states)))
+      expect(saved.Date).toBe(instant)
+      expect(recordsRepository.update).toHaveBeenCalledWith(7, { Date: instant })
+      await saveRecord(valid(prepareRecordEdit(saved, { date: today, notes: 'Updated' }, states)))
+      expect(recordsRepository.update).toHaveBeenLastCalledWith(7, { Notes: 'Updated' })
+      expect(logDecision).toHaveBeenCalledExactlyOnceWith(7, 3, instant, 'Tracker')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('preserves decision intent on a same-day reconfirmation even without a field change', async () => {

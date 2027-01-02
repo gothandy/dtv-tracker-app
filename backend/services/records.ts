@@ -4,12 +4,12 @@
  * with their State attached; nothing else reads the Records Type or Status columns.
  */
 
-import { ukDate } from '../../types/uk-date';
+import { ukDate, ukToday } from '../../types/uk-date';
 import { recordFormOptions, subtypeSuggestions, type SubtypeSource } from '../../types/record-form';
 import { SharePointRecord } from '../../types/sharepoint';
 import { RULE_STATES, type RecordTypeName } from '../../types/record-types';
 import type { RecordResponse } from '../../types/api-responses';
-import { recordDisplay, type RecordState } from '../../types/record-state';
+import { compareRecordDates, recordDisplay, type RecordState } from '../../types/record-state';
 import { safeParseLookupId } from './data-layer';
 
 /** The ID of the Profile this Record belongs to. */
@@ -45,12 +45,15 @@ export function recordDay(value?: string): string {
 
 /** Calendar-only dates are the start of the UK day. Break exact ties by ID. */
 function compareRecords(a: SharePointRecord, b: SharePointRecord): number {
-  const da = recordDay(a.Date);
-  const db = recordDay(b.Date);
-  if (da !== db) return da < db ? -1 : 1;
-  const ta = a.Date?.includes('T') ? Date.parse(a.Date) : 0;
-  const tb = b.Date?.includes('T') ? Date.parse(b.Date) : 0;
-  return ta - tb || a.ID - b.ID;
+  return compareRecordDates(decisionKey(a), decisionKey(b));
+}
+
+function decisionKey(record: SharePointRecord) {
+  return {
+    id: record.ID,
+    date: recordDay(record.Date),
+    ...(record.Date?.includes('T') ? { decisionTime: Date.parse(record.Date) } : {}),
+  };
 }
 
 /** The Profile's current Record of this Type: the latest by Date, then the higher ID (#322 §1). */
@@ -97,7 +100,7 @@ export function toRecordResponse(record: SharePointRecord, onDate: string): Reco
   const state = record.State;
   const name = recordStateName(record);
   return {
-    id: record.ID,
+    ...decisionKey(record),
     type: recordType(record),
     stateId: state?.id,
     stateName: name,
@@ -105,23 +108,44 @@ export function toRecordResponse(record: SharePointRecord, onDate: string): Reco
     start: record.Start || undefined,
     end: record.End || undefined,
     subtype: record.Subtype || undefined,
-    date: recordDay(record.Date),
-    ...(record.Date?.includes('T') ? { decisionTime: Date.parse(record.Date) } : {}),
     notes: record.Notes || undefined,
   };
 }
 
-/** Member and Discount Card State per Profile, from each Profile's current Records. */
-export function buildBadgeLookups(records: SharePointRecord[]): {
+/** Check one Profile's admission periods. A meeting on a boundary day needs evidence of timing. */
+export function membershipOn(records: SharePointRecord[], day: string) {
+  let active = 0;
+  let needsReview = false;
+  for (const record of records) {
+    if (!isOfType(record, RULE_STATES.member.type)) continue;
+    const state = recordStateName(record);
+    if (state !== RULE_STATES.member.name && state !== 'End') continue;
+    const start = record.Start?.slice(0, 10);
+    const end = record.End?.slice(0, 10);
+    if (!start || (state === 'End' && !end) || (end && end < start)) {
+      needsReview = true;
+      continue;
+    }
+    if (day === start || day === end) needsReview = true;
+    if (day >= start && (!end || day < end)) active++;
+  }
+  return { isMember: active > 0, needsReview: needsReview || active > 1 };
+}
+
+/** Membership spans all periods. The card summary uses the latest item. */
+export function buildBadgeLookups(records: SharePointRecord[], day = ukToday()): {
   memberIds: Set<number>;
   cardStatusMap: Map<number, string>;
 } {
   const memberIds = new Set<number>();
   const cardStatusMap = new Map<number, string>();
+  for (const record of records) {
+    const pid = recordProfileId(record);
+    if (pid !== undefined && membershipOn([record], day).isMember) memberIds.add(pid);
+  }
   for (const r of currentRecords(records)) {
     const pid = recordProfileId(r)!;
     const name = recordStateName(r);
-    if (isOfType(r, RULE_STATES.member.type) && name === RULE_STATES.member.name) memberIds.add(pid);
     if (isOfType(r, 'Discount Card') && name) cardStatusMap.set(pid, name);
   }
   return { memberIds, cardStatusMap };
